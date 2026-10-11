@@ -82,6 +82,8 @@ Public launch OG images use `/d/[slug]/opengraph-image.tsx` and contain publisha
 
 ## Database and transactional correctness
 
+Day 2 now has versioned `drops` migrations, linked to existing Supabase Auth users, with owner-only RLS, globally unique slugs, positive integer capacity, timezone-aware dates, and all five launch states/three themes. PostgreSQL maintains update timestamps. Anonymous Data API table access is revoked; upcoming public pages use an explicit published-only server projection. The lazy server-only Postgres.js/Drizzle connection verifies the supplied CA and hostname, disables prepared statements for pooling, and caps each process at five connections. The sequence counter and admission tables are deliberately deferred to Day 3. See [migration review](MIGRATIONS.md).
+
 Core tables: `drops`, `queue_entries`, `admission_offers`, `claims`, with the fields defined in the master spec. Add foreign keys, positive-capacity and valid-status checks, unique slugs, and indexes for owner lookups, FIFO waiting entries, active offers, and expiration scans.
 
 - `UNIQUE(drop_id, visitor_id)` prevents duplicate queue entries.

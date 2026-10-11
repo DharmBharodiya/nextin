@@ -13,9 +13,23 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: nextin_test
+          POSTGRES_USER: nextin_test
+          POSTGRES_PASSWORD: disposable_ci_only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U nextin_test -d nextin_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       APP_URL: "http://localhost:3000"
+      # Disposable local fixture credentials, never a hosted-project connection.
+      DATABASE_URL: "postgresql://nextin_test:disposable_ci_only@localhost:5432/nextin_test"
+      TEST_DATABASE_URL: "postgresql://nextin_test:disposable_ci_only@localhost:5432/nextin_test"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,6 +40,7 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: npm run test:db
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

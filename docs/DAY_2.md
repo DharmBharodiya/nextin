@@ -4,17 +4,17 @@ Branch: `feat/launch-builder`, based on merged Day 1 commit `0914e26`.
 
 Preserve the Day 1 homepage and design primitives. Keep all Day 3 admission, queue, and claim operations out of this phase. A planned capacity is launch configuration, not a live remaining-spots counter.
 
-| Checkpoint | Independently testable result | Conventional commit scope |
-| --- | --- | --- |
-| Workflow and setup | Permanent incremental rules, configuration instructions; Day 1 baseline checks | `docs: establish incremental Day 2 checkpoints` |
-| SSR auth foundation | Cookie adapters, verified server identity, session refresh, safe callbacks/redirects | `feat(auth): add verified Supabase SSR sessions` |
-| Authentication UI | Signup, signin, verification notices, logout, dashboard protection | `feat(auth): add organizer authentication flow` |
-| PostgreSQL foundation | Versioned drops schema, constraints, RLS, database ownership tests | `feat(db): add owned launch schema and migrations` |
-| Draft creation | Validated launch form, owner-bound insertion, dashboard listing/empty state | `feat(drops): add draft creation and launch list` |
-| Launch publication | Owner editing, publication, public-only data, timezone-safe countdown | `feat(drops): add editing and public launch pages` |
-| Share-card studio | Actual branded PNG, preview/download, public link, OG/Twitter metadata | `feat(share): add dynamic launch share cards` |
-| Additional themes | Minimal, Editorial, Poster with verified rendering | `feat(share): add editorial and poster themes` |
-| Integration | Authenticated launch/share journey, responsive QA, final documentation | `test: verify Day 2 organizer and public journeys` |
+| Checkpoint            | Independently testable result                                                        | Conventional commit scope                          |
+| --------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| Workflow and setup    | Permanent incremental rules, configuration instructions; Day 1 baseline checks       | `docs: establish incremental Day 2 checkpoints`    |
+| SSR auth foundation   | Cookie adapters, verified server identity, session refresh, safe callbacks/redirects | `feat(auth): add verified Supabase SSR sessions`   |
+| Authentication UI     | Signup, signin, verification notices, logout, dashboard protection                   | `feat(auth): add organizer authentication flow`    |
+| PostgreSQL foundation | Versioned drops schema, constraints, RLS, database ownership tests                   | `feat(db): add owned launch schema and migrations` |
+| Draft creation        | Validated launch form, owner-bound insertion, dashboard listing/empty state          | `feat(drops): add draft creation and launch list`  |
+| Launch publication    | Owner editing, publication, public-only data, timezone-safe countdown                | `feat(drops): add editing and public launch pages` |
+| Share-card studio     | Actual branded PNG, preview/download, public link, OG/Twitter metadata               | `feat(share): add dynamic launch share cards`      |
+| Additional themes     | Minimal, Editorial, Poster with verified rendering                                   | `feat(share): add editorial and poster themes`     |
+| Integration           | Authenticated launch/share journey, responsive QA, final documentation               | `test: verify Day 2 organizer and public journeys` |
 
 For every completed checkpoint: run relevant checks, review the diff/status, stage only its files, create a conventional commit, and push it before starting the next checkpoint. Full lint/type/unit/integration/build/browser checks run at integration milestones. Missing external configuration is reported explicitly and never replaced with fabricated credentials or fake working data.
 
@@ -29,3 +29,5 @@ Workflow/setup checkpoint: Day 1 baseline lint, typecheck, 5 unit tests, product
 SSR foundation checkpoint: live Supabase Auth settings are reachable; email/password is enabled and confirmation is required. Lint, typecheck, 24 unit tests, and production build passed. Tests cover verified identity, unsafe redirect rejection, cookie persistence/cache headers, and default-template PKCE callback success/failure with isolated client mocks. Live user signup/confirmation has not yet been exercised.
 
 Authentication UI checkpoint: signup, signin, verification recovery, logout, protected dashboard routes, and light editorial auth/workspace layouts. Marketing homepage content is unchanged, moved to its own route group. Lint, typecheck, 30 unit tests, production build, and 14 production-server desktop/mobile browser tests passed, including actual confirmed-account sign-in, session persistence after reload, logout, and anonymous protection. Production tests use port 3100 so they cannot silently reuse a development server. Auth tests omit credential-bearing artifacts. Default-email PKCE callback behavior has unit coverage; receiving and clicking a real confirmation email still needs mailbox participation.
+
+PostgreSQL foundation checkpoint: both reviewed migrations applied to the authorized new Supabase database. The supplied CA is readable, currently valid, and a CA certificate; session-pooler connectivity succeeds with certificate and hostname verification enabled. The original certificate download is preserved and copied to the configured ignored filename. Three live PostgreSQL integration tests passed: defaults/UTC/timestamp updates, constraints/uniqueness/foreign keys, and owner/other-organizer/anonymous RLS. Every test launch was rolled back. Lint, typecheck, 31 unit tests, and production build passed; the production dependency audit reports zero vulnerabilities. CI has a disposable PostgreSQL service and a minimal provider fixture; it does not require hosted-project secrets. Pooler backend `pg_stat_ssl` describes a different socket from the verified application-to-pooler TLS connection.

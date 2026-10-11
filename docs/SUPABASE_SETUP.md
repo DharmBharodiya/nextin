@@ -1,18 +1,20 @@
 # Supabase setup for Nextin
 
+Remote PostgreSQL connections verify TLS certificates. If the provider requires its downloadable CA certificate, set `DATABASE_SSL_CA_PATH` to that local file (and supply the certificate on the deployment host). Never disable certificate verification. Prefer the Session pooler on port 5432 when the direct endpoint is IPv6-only. Migration review and database tests are described in [MIGRATIONS.md](MIGRATIONS.md).
+
 Use a real Supabase project for Auth and PostgreSQL. Do not paste credentials into chat or source control. Copy `.env.example` to the ignored `.env.local` and fill in actual values.
 
 ## Required environment
 
-| Variable | Where to obtain it | Exposure |
-| --- | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project Connect dialog: Project URL | Public |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Connect dialog/API keys: publishable key | Public; never substitute a secret/service-role key |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Legacy anon key, only if no publishable key | Public legacy alternative |
-| `DATABASE_URL` | Connect dialog: PostgreSQL connection string with actual password and SSL | Server only |
-| `MIGRATION_DATABASE_URL` | Optional direct/session connection when runtime uses transaction pooling | Server only |
-| `APP_URL` | `http://localhost:3000` locally; your actual HTTPS origin on deployment | Canonical origin for auth callbacks and public links |
-| `TEST_DATABASE_URL` | Separate disposable PostgreSQL database used only by integration tests | Test only; never a production database |
+| Variable                               | Where to obtain it                                                        | Exposure                                             |
+| -------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Supabase project Connect dialog: Project URL                              | Public                                               |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Connect dialog/API keys: publishable key                                  | Public; never substitute a secret/service-role key   |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY`        | Legacy anon key, only if no publishable key                               | Public legacy alternative                            |
+| `DATABASE_URL`                         | Connect dialog: PostgreSQL connection string with actual password and SSL | Server only                                          |
+| `MIGRATION_DATABASE_URL`               | Optional direct/session connection when runtime uses transaction pooling  | Server only                                          |
+| `APP_URL`                              | `http://localhost:3000` locally; your actual HTTPS origin on deployment   | Canonical origin for auth callbacks and public links |
+| `TEST_DATABASE_URL`                    | Separate disposable PostgreSQL database used only by integration tests    | Test only; never a production database               |
 
 For initial setup, a session pooler URL is suitable when the development machine cannot access the direct IPv6 connection. Runtime may use the transaction pooler with prepared statements disabled. Migrations need a direct or session connection. The implementation must not log connection URLs or passwords. No Supabase service-role key is required for the organizer flow.
 
