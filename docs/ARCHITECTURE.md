@@ -1,6 +1,6 @@
 # Nextin architecture
 
-Status: Day 1 foundation. Product and engineering requirements live in `MASTER_SPEC.md` and `../AGENTS.md`. This document describes the intended implementation; it does not claim that authentication or admission operations exist today.
+Status: Day 2 in progress. Product and engineering requirements live in `MASTER_SPEC.md` and `../AGENTS.md`. Day 1 marketing is preserved. The SSR authentication foundation is implemented; sign-in UI, database operations, and launch/share journeys are being added in separate checkpoints. Admission operations remain future work.
 
 ## Current project
 
@@ -50,6 +50,12 @@ tests/load/                   # k6 workloads and measured reports
 ```
 
 ## Backend boundaries
+
+### Implemented SSR authentication foundation
+
+`@supabase/ssr` creates a fresh cookie-backed client per request. Next.js 16 `src/proxy.ts` refreshes/verifies tokens on auth and organizer routes and forwards refreshed cookies to the request and response. It preserves the SDK's no-cache headers and never places sessions in shared caches. Sensitive server entry points call `getUser()` to validate identity and current email confirmation against Auth; `getSession()` is not an authorization source. Cookie writes in actions/callbacks are required to succeed. Read-only Server Components rely on Proxy for persistence.
+
+The default Supabase confirmation email is supported using PKCE: signup will supply a canonical `/auth/callback` redirect, and that callback exchanges the code, verifies the user, and redirects only to an allowed internal dashboard path. Request hosts are not trusted as canonical origins. Invalid, expired, replayed, or missing-verifier callbacks return a sign-in error. No custom email template or service-role key is assumed. See `SUPABASE_SETUP.md`.
 
 Use a modular monolith deployed to Vercel. Next.js Server Components read authorized data; Route Handlers validate mutations, resolve identity, and call server-only domain functions. Supabase supplies Auth, PostgreSQL, and Storage. Drizzle manages schema and migrations. Supabase Cron will expire offers using the same transactional rules as user requests. No Redis, WebSockets, payment provider, or separate queue service is needed for v0.1.
 

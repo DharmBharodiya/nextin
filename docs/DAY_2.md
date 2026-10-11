@@ -25,3 +25,5 @@ Supabase configuration was absent at the start of Day 2. The user has now create
 ## Progress log
 
 Workflow/setup checkpoint: Day 1 baseline lint, typecheck, 5 unit tests, production build, and 8 desktop/mobile Playwright tests passed. `.env.local` remains ignored. Subsequent checkpoint results and commit hashes are reported as work completes. Final completion must distinguish local/unit/fixture tests from live Supabase and database verification.
+
+SSR foundation checkpoint: live Supabase Auth settings are reachable; email/password is enabled and confirmation is required. Lint, typecheck, 24 unit tests, and production build passed. Tests cover verified identity, unsafe redirect rejection, cookie persistence/cache headers, and default-template PKCE callback success/failure with isolated client mocks. Live user signup/confirmation has not yet been exercised.
