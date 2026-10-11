@@ -14,6 +14,10 @@ const { createServerClient, setCookie, cookieStore } = vi.hoisted(() => {
 vi.mock("server-only", () => ({}));
 vi.mock("@supabase/ssr", () => ({ createServerClient }));
 vi.mock("next/headers", () => ({ cookies: async () => cookieStore }));
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  connection: vi.fn(async () => undefined),
+}));
 import { createAuthClient } from "@/lib/auth/server";
 import { refreshAuthSession } from "@/lib/auth/proxy";
 

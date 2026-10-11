@@ -1,6 +1,7 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { getAuthConfig } from "./config";
 import { getAppOrigin } from "@/server/config";
 
@@ -8,6 +9,9 @@ export async function createAuthClient({
   writable = false,
 }: { writable?: boolean } = {}) {
   const { url, key } = getAuthConfig();
+  // Supabase initializes sessions asynchronously and reads the current time.
+  // Keep the whole client lifecycle out of Cache Components prerendering.
+  await connection();
   const cookieStore = await cookies();
   return createServerClient(url, key, {
     cookieOptions: {

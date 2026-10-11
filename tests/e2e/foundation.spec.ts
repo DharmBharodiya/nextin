@@ -37,7 +37,7 @@ test("homepage is responsive, accessible, and honestly describes the planned pro
   expect(errors).toEqual([]);
 });
 
-test("keyboard navigation reaches the main content and sign-in placeholder", async ({
+test("keyboard navigation reaches the main content and sign-in", async ({
   page,
 }) => {
   await page.goto("/");
@@ -52,15 +52,17 @@ test("keyboard navigation reaches the main content and sign-in placeholder", asy
     .getByRole("link", { name: "Sign in" })
     .click();
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByText(/claims are not available yet/)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Sign in to Nextin" }),
+  ).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await page.getByRole("link", { name: "Back to Nextin" }).click();
+  await page.getByRole("link", { name: "Back to home" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
     "Everybody wants in.",
   );
 });
 
-test("every future route is an explicit preview with no broken destination", async ({
+test("organizer previews require sign-in and public placeholders remain available", async ({
   page,
 }) => {
   for (const route of [
@@ -68,12 +70,13 @@ test("every future route is an explicit preview with no broken destination", asy
     "/dashboard/drops/new",
     "/dashboard/drops/preview",
     "/dashboard/drops/preview/share",
-    "/d/preview",
-    "/d/preview/status",
   ]) {
     const response = await page.goto(route);
-    expect(response?.status()).toBe(200);
-    await expect(page.getByText(/claims are not available yet/)).toBeVisible();
+    expect(response?.ok()).toBe(true);
+    await expect(page).toHaveURL(/\/login\?next=/);
+    await expect(
+      page.getByRole("heading", { name: "Sign in to Nextin" }),
+    ).toBeVisible();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -84,9 +87,10 @@ test("every future route is an explicit preview with no broken destination", asy
       /noindex/,
     );
   }
-  await page.goto("/dashboard");
-  await page.getByRole("link", { name: "Create a launch preview" }).click();
-  await expect(page).toHaveURL(/\/dashboard\/drops\/new$/);
+  for (const route of ["/d/preview", "/d/preview/status"]) {
+    await page.goto(route);
+    await expect(page.getByText(/claims are not available yet/)).toBeVisible();
+  }
   const missingPage = await page.goto("/this-page-does-not-exist");
   expect(missingPage?.status()).toBe(404);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(

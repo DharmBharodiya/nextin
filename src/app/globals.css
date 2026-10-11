@@ -555,3 +555,152 @@ button {
     transition: none;
   }
 }
+
+.app-shell {
+  min-height: 100vh;
+}
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 96px;
+  border-bottom: 1px solid var(--border);
+}
+.app-header .text-link {
+  margin: 0;
+}
+.app-header nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  font-size: 13px;
+}
+.organizer-email {
+  color: var(--muted);
+  font-size: 12px;
+}
+.auth-main {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 100px;
+  padding-block: 96px;
+}
+.auth-intro .heading {
+  margin-top: 32px;
+}
+.auth-intro .text {
+  margin-top: 28px;
+  max-width: 340px;
+}
+.auth-panel {
+  max-width: 400px;
+  width: 100%;
+}
+.auth-panel h2 {
+  font-size: 20px;
+  font-weight: 400;
+  margin: 0 0 32px;
+  letter-spacing: -0.02em;
+}
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.field label,
+.field legend {
+  font-size: 13px;
+  font-weight: 500;
+}
+.field input,
+.field textarea,
+.field select {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+  color: var(--foreground);
+  background: var(--background);
+  padding: 12px 14px;
+  min-height: 48px;
+  font: inherit;
+  font-size: 14px;
+}
+.field input:focus,
+.field textarea:focus,
+.field select:focus {
+  outline: 1px solid var(--foreground);
+  outline-offset: 1px;
+}
+.field input[aria-invalid="true"],
+.field textarea[aria-invalid="true"] {
+  border-color: var(--foreground);
+}
+.field-help,
+.field-error {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.field-error {
+  color: var(--foreground);
+}
+.form-message {
+  margin: 0;
+  border-left: 2px solid var(--border);
+  padding: 0 0 0 16px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.auth-panel > .form-message {
+  margin-bottom: 24px;
+}
+.auth-switch {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--muted);
+}
+.auth-switch a {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 800px) {
+  .auth-main {
+    gap: 48px;
+    padding-block: 64px;
+    grid-template-columns: 1fr;
+  }
+  .auth-panel {
+    max-width: 520px;
+  }
+  .organizer-email {
+    display: none;
+  }
+}
+@media (max-width: 540px) {
+  .app-header {
+    min-height: 80px;
+  }
+  .app-header nav {
+    gap: 12px;
+  }
+  .app-header nav a {
+    font-size: 12px;
+  }
+  .app-header .button {
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+  .auth-main {
+    padding-block: 48px;
+    gap: 40px;
+  }
+}

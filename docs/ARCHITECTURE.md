@@ -1,6 +1,6 @@
 # Nextin architecture
 
-Status: Day 2 in progress. Product and engineering requirements live in `MASTER_SPEC.md` and `../AGENTS.md`. Day 1 marketing is preserved. The SSR authentication foundation is implemented; sign-in UI, database operations, and launch/share journeys are being added in separate checkpoints. Admission operations remain future work.
+Status: Day 2 in progress. Product and engineering requirements live in `MASTER_SPEC.md` and `../AGENTS.md`. Day 1 marketing is preserved. Verified SSR authentication, signup/signin/logout, and protected organizer layouts are implemented. Database and launch/share journeys follow in separate checkpoints. Admission operations remain future work.
 
 ## Current project
 
@@ -15,9 +15,9 @@ src/
   app/
     layout.tsx                 # Fonts, metadata, skip link, shared shell
     globals.css                # Tokens, explicit themes, responsive styles
-    page.tsx                   # Dark marketing homepage
-    login/page.tsx             # Sign-in placeholder
-    dashboard/                # Light organizer placeholders
+    (marketing)/              # Unchanged dark homepage and marketing shell
+    (auth)/                   # Light login/signup forms and server actions
+    dashboard/                # Protected light organizer workspace
       drops/new/
       drops/[id]/
       drops/[id]/share/
@@ -108,7 +108,7 @@ Use server rendering by default and client components only for stateful interact
 
 `npm run lint`, `npm run typecheck` (Next route type generation + TypeScript), `npm test`, `npm run build`, then `npm run test:e2e`. CI runs the same sequence on pushes to feature/fix/chore branches and PRs to main, and uploads browser reports. Playwright checks desktop and mobile Chromium, 320px overflow, route navigation, keyboard access, and axe accessibility. Screenshots are generated for visual review. This is a layout/accessibility foundation, not a performance benchmark or full browser compatibility certification.
 
-Next: Supabase Auth, server-side authorization, database schema and Drizzle migrations. The current public dashboard placeholders contain no sensitive data; replace them with authenticated routes before adding real organizer data.
+Next: database schema and Drizzle migrations. Dashboard routes require a verified organizer; each forthcoming data query and mutation also authorizes independently. Public launch routes remain placeholders until the publication checkpoint. Playwright owns a production server on port 3100, with a matching test-only canonical origin; the development preview and configured email callback remain on port 3000. Live auth tests disable traces, screenshots, and video and sanitize failure messages.
 
 ## External setup for later days
 
