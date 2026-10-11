@@ -63,6 +63,8 @@ Sensitive modules must import `server-only`. Never send database credentials, se
 
 ## Proposed API contract (not implemented)
 
+Day 2 creation implements `GET /api/drops` (own launches) and `POST /api/drops` (create a draft). POST JSON is `{title, description, slug, capacity, startsAt, visualTheme}`; `startsAt` is an ISO date with explicit offset and capacity is an integer. Owner and status are derived server-side. Browser form times are converted from the organizer's local timezone to an ISO UTC instant. Successful responses contain `{drop}` or `{drops}` with no owner/email columns. Errors contain `{error, fieldErrors?}`: 401 unauthenticated, 403 wrong/missing Origin, 400 invalid input, 409 occupied slug, 503 unavailable database. Mutation Origin must match configured `APP_URL`; responses are private/no-store. No client-supplied identity is accepted. This API grows in the subsequent editing/publication checkpoint.
+
 | Method     | Route                             | Authorization and purpose                                              |
 | ---------- | --------------------------------- | ---------------------------------------------------------------------- |
 | GET        | `/auth/callback`                  | Validate the Supabase callback; allow only approved internal redirects |

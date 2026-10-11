@@ -559,6 +559,117 @@ button {
 .app-shell {
   min-height: 100vh;
 }
+.workspace {
+  padding-block: 64px 96px;
+}
+.workspace-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 32px;
+  margin-bottom: 56px;
+}
+.workspace .heading {
+  margin-top: 20px;
+}
+.workspace-intro {
+  max-width: 720px;
+  margin-bottom: 48px;
+}
+.workspace-intro .text {
+  margin-top: 24px;
+}
+.launch-form {
+  max-width: 720px;
+}
+.form-columns {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 24px;
+}
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding-top: 12px;
+}
+.launch-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.launch-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  border-top: 1px solid var(--border);
+  padding-block: 32px;
+  text-decoration: none;
+}
+.launch-row h2 {
+  font-size: 24px;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.launch-row-details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 13px;
+  margin-left: auto;
+  text-align: right;
+}
+.launch-row-details time {
+  color: var(--muted);
+}
+.empty-launches {
+  border-top: 1px solid var(--border);
+  padding-block: 48px;
+}
+.empty-launches .text {
+  margin-top: 20px;
+  max-width: 420px;
+}
+.workspace-note {
+  font-size: 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  margin-top: 40px;
+  padding-top: 24px;
+}
+@media (max-width: 640px) {
+  .workspace {
+    padding-block: 48px 64px;
+  }
+  .workspace-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    margin-bottom: 40px;
+  }
+  .form-columns {
+    grid-template-columns: 1fr;
+  }
+  .form-actions {
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .launch-row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .launch-row > div:first-child {
+    width: calc(100% - 40px);
+  }
+  .launch-row-details {
+    width: 100%;
+    margin-left: 0;
+    text-align: left;
+    order: 1;
+  }
+}
 .app-header {
   display: flex;
   align-items: center;

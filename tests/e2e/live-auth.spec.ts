@@ -1,7 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 // Never record credentials or the organizer's email in browser artifacts.
-test.use({ trace: "off", screenshot: "off", video: "off" });
+test.use({
+  trace: "off",
+  screenshot: "off",
+  video: "off",
+  actionTimeout: 10000,
+});
 test("live organizer can sign in, persist a verified session, and sign out", async ({
   page,
 }) => {
@@ -25,6 +30,7 @@ test("live organizer can sign in, persist a verified session, and sign out", asy
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/\/login\?next=/);
   } catch {
+    await page.goto("about:blank", { timeout: 2000 }).catch(() => {});
     throw new Error(
       "Live organizer sign-in/session/logout failed; credentials and page details are intentionally omitted.",
     );
