@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Nextin
 
-## Getting Started
+The launch layer for what’s next. A minimalist hosted-launch platform for developers and independent makers.
 
-First, run the development server:
+## Day 1 status
 
-```bash
+The responsive editorial homepage, dark/light design tokens, Geist Sans / Instrument Serif / Geist Mono, shared layout, reusable typography and button primitives, and future route placeholders are implemented. All preview routes explain that authentication, queues, and invitations are not available yet. No backend engine or fabricated metrics are included.
+
+Product scope: [Master spec](docs/MASTER_SPEC.md). Backend plan and file structure: [Architecture](docs/ARCHITECTURE.md). Working rules: [AGENTS.md](AGENTS.md).
+
+## Local development
+
+Use Node 22.13.1 (see `.nvmrc`) and npm 10.9.2, or a compatible newer Node 22 release.
+
+```sh
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. On Windows with PowerShell execution policies blocking `npm.ps1`, use `npm.cmd` and `npx.cmd`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+No Supabase credentials are needed for Day 1. Fonts are served by Next.js; `next/font/google` downloads the source fonts during build, so a first build needs access to Google Fonts.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Checks
 
-## Learn More
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
 
-To learn more about Next.js, take a look at the following resources:
+`typecheck` generates Next.js route types before running strict TypeScript validation. Vitest covers native button behavior, link/heading semantics, and honest placeholder navigation. Playwright starts the production server and checks desktop/mobile layouts, 320px overflow, keyboard navigation, accessibility, and future route destinations. Run the build before browser tests.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Browser reports and full-page screenshots are generated in ignored `playwright-report/` and `test-results/` folders. GitHub Actions runs all checks and uploads those artifacts. Linux may need `npx playwright install --with-deps chromium` as used in CI.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Routes
 
-## Deploy on Vercel
+`/` is the marketing homepage. `/login`, `/dashboard`, `/dashboard/drops/new`, `/dashboard/drops/[id]`, `/dashboard/drops/[id]/share`, `/d/[slug]`, and `/d/[slug]/status` are explicit previews. They store no data and grant no access. Future backend routes are documented, not implemented.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Next step
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Implement Supabase Auth and server-side organizer authorization, then the PostgreSQL schema and Drizzle migrations. External setup and security boundaries are documented in `docs/ARCHITECTURE.md`. Provide actual provider configuration before those features; keep `.env.local` and credentials out of Git.
