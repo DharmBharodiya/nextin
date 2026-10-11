@@ -1,0 +1,48 @@
+# Supabase setup for Nextin
+
+Use a real Supabase project for Auth and PostgreSQL. Do not paste credentials into chat or source control. Copy `.env.example` to the ignored `.env.local` and fill in actual values.
+
+## Required environment
+
+| Variable | Where to obtain it | Exposure |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project Connect dialog: Project URL | Public |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Connect dialog/API keys: publishable key | Public; never substitute a secret/service-role key |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Legacy anon key, only if no publishable key | Public legacy alternative |
+| `DATABASE_URL` | Connect dialog: PostgreSQL connection string with actual password and SSL | Server only |
+| `MIGRATION_DATABASE_URL` | Optional direct/session connection when runtime uses transaction pooling | Server only |
+| `APP_URL` | `http://localhost:3000` locally; your actual HTTPS origin on deployment | Canonical origin for auth callbacks and public links |
+| `TEST_DATABASE_URL` | Separate disposable PostgreSQL database used only by integration tests | Test only; never a production database |
+
+For initial setup, a session pooler URL is suitable when the development machine cannot access the direct IPv6 connection. Runtime may use the transaction pooler with prepared statements disabled. Migrations need a direct or session connection. The implementation must not log connection URLs or passwords. No Supabase service-role key is required for the organizer flow.
+
+## Authentication settings
+
+1. Enable email/password sign-in and signup in Supabase Auth.
+2. Enable email confirmation. The app must never treat an unverified email account as a verified organizer.
+3. Set the local Auth Site URL to `http://localhost:3000`.
+4. Allow `http://localhost:3000/auth/callback` as a redirect URL. Add only real deployment/preview URLs when known.
+5. Keep the default Supabase confirmation email template. Signup uses the SSR client's PKCE flow with an `emailRedirectTo` URL pointing to `/auth/callback`. The confirmation link verifies the email at Supabase and redirects back with a code; the callback exchanges that code for a cookie session.
+
+Complete confirmation in the browser where signup started so the PKCE verifier cookie is available. If confirmation happens in another browser or the verifier expires, email may be confirmed but automatic sign-in cannot finish. The app must show a useful error and allow normal password sign-in; it must never bypass PKCE. A token-hash verification endpoint may support future custom templates, but is not required or assumed configured for the MVP.
+
+Invalid, expired, or replayed callback codes must not grant access. Internal redirect destinations are allowlisted; request-supplied hosts are not used as canonical origins.
+
+Supabase's default email delivery is restricted and intended for testing; configure custom SMTP for real users and verify provider limits before release. Live signup verification needs access to an actual allowed test mailbox.
+
+## Database setup
+
+Confirm whether the chosen project is empty or contains existing tables before applying migrations. Reviewed migrations will create only Nextin's own tables/types/policies; Supabase owns `auth.users`. The drops owner foreign key references that existing Auth table.
+
+Migrations must be version controlled and applied from the CLI only after configuration and target authorization. Do not use untracked dashboard SQL edits as the schema source of truth. Never run integration-test fixture setup or cleanup against the application's live database.
+
+## Deployment
+
+Add the actual variables to Vercel environment settings. Keep the database URL server-side, set `APP_URL` to the deployment's actual HTTPS origin, and align Supabase Site URL/redirect settings. Do not invent a production hostname. Local builds without credentials may render a configuration-unavailable sign-in state; that is not a working authenticated deployment.
+
+## References
+
+- [Supabase SSR clients and verified sessions](https://supabase.com/docs/guides/auth/server-side/creating-a-client)
+- [Supabase Next.js auth quickstart](https://supabase.com/docs/guides/auth/quickstarts/nextjs)
+- [Supabase database connections and pooling](https://supabase.com/docs/guides/database/connecting-to-postgres)
+- [Drizzle migrations](https://orm.drizzle.team/docs/migrations)

@@ -1,0 +1,27 @@
+# Day 2 checkpoints
+
+Branch: `feat/launch-builder`, based on merged Day 1 commit `0914e26`.
+
+Preserve the Day 1 homepage and design primitives. Keep all Day 3 admission, queue, and claim operations out of this phase. A planned capacity is launch configuration, not a live remaining-spots counter.
+
+| Checkpoint | Independently testable result | Conventional commit scope |
+| --- | --- | --- |
+| Workflow and setup | Permanent incremental rules, configuration instructions; Day 1 baseline checks | `docs: establish incremental Day 2 checkpoints` |
+| SSR auth foundation | Cookie adapters, verified server identity, session refresh, safe callbacks/redirects | `feat(auth): add verified Supabase SSR sessions` |
+| Authentication UI | Signup, signin, verification notices, logout, dashboard protection | `feat(auth): add organizer authentication flow` |
+| PostgreSQL foundation | Versioned drops schema, constraints, RLS, database ownership tests | `feat(db): add owned launch schema and migrations` |
+| Draft creation | Validated launch form, owner-bound insertion, dashboard listing/empty state | `feat(drops): add draft creation and launch list` |
+| Launch publication | Owner editing, publication, public-only data, timezone-safe countdown | `feat(drops): add editing and public launch pages` |
+| Share-card studio | Actual branded PNG, preview/download, public link, OG/Twitter metadata | `feat(share): add dynamic launch share cards` |
+| Additional themes | Minimal, Editorial, Poster with verified rendering | `feat(share): add editorial and poster themes` |
+| Integration | Authenticated launch/share journey, responsive QA, final documentation | `test: verify Day 2 organizer and public journeys` |
+
+For every completed checkpoint: run relevant checks, review the diff/status, stage only its files, create a conventional commit, and push it before starting the next checkpoint. Full lint/type/unit/integration/build/browser checks run at integration milestones. Missing external configuration is reported explicitly and never replaced with fabricated credentials or fake working data.
+
+## Configuration dependency
+
+Supabase configuration was absent at the start of Day 2. The user has now created a new empty project, supplied `.env.local`, configured email/password authentication and confirmation, and authorized applying migrations after inspection and explanation. Use the default confirmation template and secure PKCE callback. See [Supabase setup](SUPABASE_SETUP.md) and the empty `.env.example`.
+
+## Progress log
+
+Workflow/setup checkpoint: Day 1 baseline lint, typecheck, 5 unit tests, production build, and 8 desktop/mobile Playwright tests passed. `.env.local` remains ignored. Subsequent checkpoint results and commit hashes are reported as work completes. Final completion must distinguish local/unit/fixture tests from live Supabase and database verification.

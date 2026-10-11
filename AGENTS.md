@@ -64,3 +64,72 @@ After each task, report:
 - Git commit hash and push status
 - Known limitations
 - Recommended next task
+
+## Git & GitHub Workflow — Mandatory
+
+We follow an incremental development workflow.
+
+### Commit frequency
+
+- Never wait until an entire phase or day's work is
+  completed before committing.
+- Make a commit after each small, meaningful,
+  independently understandable subfeature.
+- Prefer multiple focused commits over one large
+  commit containing unrelated changes.
+- Examples of commit boundaries:
+  - Adding a database schema
+  - Implementing an authentication callback
+  - Building a working form
+  - Adding form validation
+  - Implementing one API endpoint
+  - Creating a reusable UI component
+  - Adding tests for an existing feature
+  - Fixing a specific bug
+
+### Push frequency
+
+- Push each passing commit to the current GitHub
+  feature branch whenever remote access is available.
+- Never wait until the end of a day to push.
+- If pushing fails, report the error and retain
+  the local commit.
+- Do not force-push or rewrite shared history.
+- Never push directly to main for feature work.
+
+### Before each commit
+
+1. Review `git diff` and `git status`.
+2. Stage only files relevant to the subfeature.
+3. Run the relevant tests and checks.
+4. Confirm no credentials or secrets are staged.
+5. Create a conventional commit.
+6. Push to the current feature branch.
+
+### Development behavior
+
+Before implementing a large task:
+
+1. Break it into small subfeatures.
+2. Define an independently testable commit checkpoint for each.
+3. Implement one checkpoint.
+4. Verify, commit, and push it.
+5. Continue to the next checkpoint.
+
+Use the existing agreed feature branch for all checkpoints.
+Run the full lint, typecheck, test, and production-build
+suite at integration milestones and before task completion.
+Distinguish executed checks from checks blocked by missing
+configuration; never report unexecuted checks as passing.
+Preserve pre-existing uncommitted changes and stage them
+only when they belong to the authorized subfeature.
+
+Do not wait for user confirmation between ordinary
+commits and pushes on the agreed feature branch.
+
+Never merge into main without user approval.
+
+### Completion report
+
+Report all commit hashes, push results,
+tests performed, and unfinished work.
