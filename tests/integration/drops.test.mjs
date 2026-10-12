@@ -161,3 +161,41 @@ test("RLS rejects another organizer and anonymous access, including drafts", asy
       { code: "42501" },
     );
   }));
+
+test("queue constraints enforce unique visitors, positive positions, and foreign keys", async () =>
+  isolated(async (tx, drop) => {
+    const [entry] = await tx`insert into public.queue_entries (drop_id,visitor_id,entry_number) values (${drop.id},${ownerId},1) returning *`;
+    assert.equal(entry.status, "waiting");
+    assert.ok(new Date(entry.joined_at).getTime() > 0);
+    assert.equal(drop.next_entry_number, 1);
+    await assert.rejects(tx.savepoint(sp => sp`insert into public.queue_entries (drop_id,visitor_id,entry_number) values (${drop.id},${ownerId},2)`), { code: "23505" });
+    await assert.rejects(tx.savepoint(sp => sp`insert into public.queue_entries (drop_id,visitor_id,entry_number) values (${drop.id},${ownerId},0)`), { code: "23514" });
+    await assert.rejects(tx.savepoint(sp => sp`insert into public.queue_entries (drop_id,visitor_id,entry_number) values (${drop.id},${randomUUID()},2)`), { code: "23503" });
+    await assert.rejects(tx.savepoint(sp => sp`update public.drops set next_entry_number = 0 where id = ${drop.id}`), { code: "23514" });
+  }));
+
+test("assigned queue identity, number, and join time cannot be changed", async () =>
+  isolated(async (tx, drop) => {
+    const [entry] = await tx`insert into public.queue_entries (drop_id,visitor_id,entry_number) values (${drop.id},${ownerId},1) returning *`;
+    await assert.rejects(tx.savepoint(sp => sp`update public.queue_entries set entry_number = 2 where id = ${entry.id}`), { code: "23514" });
+    await assert.rejects(tx.savepoint(sp => sp`update public.queue_entries set visitor_id = ${randomUUID()} where id = ${entry.id}`), { code: "23514" });
+    await assert.rejects(tx.savepoint(sp => sp`update public.queue_entries set joined_at = '2000-01-01' where id = ${entry.id}`), { code: "23514" });
+    await tx`update public.queue_entries set updated_at = '2000-01-01' where id = ${entry.id}`;
+    const [updated] = await tx`select updated_at = transaction_timestamp() as trigger_ran from public.queue_entries where id = ${entry.id}`;
+    assert.equal(updated.trigger_ran, true);
+  }));
+
+test("queue RLS permits only a visitor's own read and forbids direct writes", async () =>
+  isolated(async (tx, drop) => {
+    await tx`insert into public.queue_entries (drop_id,visitor_id,entry_number) values (${drop.id},${ownerId},1)`;
+    await tx.unsafe("SET LOCAL ROLE authenticated");
+    await tx`select set_config('request.jwt.claim.sub', ${ownerId}, true)`;
+    assert.equal((await tx`select id from public.queue_entries where drop_id = ${drop.id}`).length, 1);
+    await assert.rejects(tx.savepoint(sp => sp`update public.queue_entries set status = 'waiting' where drop_id = ${drop.id}`), { code: "42501" });
+    await assert.rejects(tx.savepoint(sp => sp`delete from public.queue_entries where drop_id = ${drop.id}`), { code: "42501" });
+    await assert.rejects(tx.savepoint(sp => sp`insert into public.queue_entries (drop_id,visitor_id,entry_number) values (${drop.id},${ownerId},2)`), { code: "42501" });
+    await tx`select set_config('request.jwt.claim.sub', ${randomUUID()}, true)`;
+    assert.equal((await tx`select id from public.queue_entries where drop_id = ${drop.id}`).length, 0);
+    await tx.unsafe("SET LOCAL ROLE anon");
+    await assert.rejects(tx.savepoint(sp => sp`select id from public.queue_entries where drop_id = ${drop.id}`), { code: "42501" });
+  }));

@@ -12,6 +12,23 @@ The user authorized applying these reviewed migrations to a new empty Nextin Sup
 
 `npm run test:db` uses the configured confirmed test organizer for live Supabase, creates launches inside transactions, and rolls them back. It never creates or deletes live Auth users. CI uses an explicitly configured disposable localhost PostgreSQL service with a minimal provider schema fixture; those RLS/database tests do not claim to test live Supabase authentication.
 
-Day 3 will add queue, offer, claim, and sequence fields in later migrations. Nothing in these migrations implements admission or reservation.
+## Day 3 queue migration review
 
-Run `npm run db:status` to confirm applied migration checksums and pending count. Never edit applied SQL, including comments. Git preserves LF for migration files on Windows and Linux. All three Day 2 migrations are applied and their checksums match the version-controlled sources.
+`0003_true_doctor_faustus.sql` adds `drops.next_entry_number`, defaulting to 1,
+and `queue_entries` with a UUID, drop/user foreign keys, positive immutable entry
+number, `waiting` status, and timezone-aware join/update timestamps. Uniqueness
+on `(drop_id, visitor_id)` and `(drop_id, entry_number)` protects both membership
+and FIFO assignment. A drop/status/number index supports waiting counts and order.
+Existing launches and their content remain intact; existing migrations are unchanged.
+
+RLS permits authenticated visitors to read only their own entries. Anonymous
+access and all direct client mutations are revoked. A trigger prevents changing
+an entry's identity, launch, visitor, assigned number, or join time, and maintains
+`updated_at`. Deleting a launch or Auth user cascades its associated queue data.
+The server connection remains responsible for verified identity and launch rules.
+
+This additive migration creates no Auth users and adds no offers, claims, expiration,
+or infrastructure. Inspect it and verify connectivity before applying it. All SQL
+changes must be finalized before application; do not edit it afterward.
+
+Run `npm run db:status` to confirm applied migration checksums and pending count. Never edit applied SQL, including comments. Git preserves LF for migration files on Windows and Linux. All four migrations are applied locally, their checksums match the version-controlled sources, and no migrations are pending. Six live PostgreSQL constraint/RLS/immutability tests passed after the queue migration; test rows were rolled back.
