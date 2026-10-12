@@ -22,6 +22,49 @@ For every completed checkpoint: run relevant checks, review the diff/status, sta
 
 Supabase configuration was absent at the start of Day 2. The user has now created a new empty project, supplied `.env.local`, configured email/password authentication and confirmation, and authorized applying migrations after inspection and explanation. Use the default confirmation template and secure PKCE callback. See [Supabase setup](SUPABASE_SETUP.md) and the empty `.env.example`.
 
+## Completion results
+
+The Day 2 organizer flow is implemented: signup/signin, default-template PKCE confirmation callback, verified persistent session/logout, protected dashboard, draft creation/editing/publication, pause/resume/end, public launch/countdown, and Minimal/Editorial/Poster PNG preview/download/copy-link/social metadata. Day 1 marketing is preserved. No Day 3 queue, admission, claim, Redis, or invented metrics were added.
+
+Final local checks: lint, typecheck, 69 unit tests, three live PostgreSQL integration tests, production build, and all 18 desktop/mobile production browser tests passed. Browser coverage includes the authorized confirmed organizer and actual database creation; all scoped test launches were cleaned up. Builder/public/studio screenshots and actual PNG outputs were visually reviewed. Session-pooler TLS verifies certificate and hostname with both local-file and hosted-PEM CA options. Three migrations are applied, checksums match, and none are pending.
+
+GitHub CI for [`baeaf67`](https://github.com/DharmBharodiya/nextin/actions/runs/38202882881) passed every step, including disposable PostgreSQL migration/RLS/constraint tests, checksum validation, build, and public browser/PNG coverage. CI skips live organizer tests without hosted credentials; those were executed locally. Earlier CI failures were diagnosed and fixed before completion. The final documentation push triggers a new run; its result is reported in the completion message.
+
+Known limitations: receiving/clicking a real default-template confirmation email still requires mailbox participation; PKCE callback paths have automated coverage. Hosting requires actual Vercel values, HTTPS origin/callback configuration, and server-only PEM CA. Browser coverage is Chromium. The production dependency audit has zero advisories; the complete audit reports nine development-only findings (five high, four moderate) in lint/migration tooling. Breaking dependency downgrades were not introduced; review those tools before release. No performance benchmark is claimed.
+
+Ready for Day 3: verified visitor identity, durable FIFO join/sequence migration, owner-aware domain boundaries, and real PostgreSQL integration infrastructure. Admission and claims remain separate subsequent work with transactional capacity/concurrency tests.
+
+## Changed files by responsibility
+
+- Workflow/configuration: `AGENTS.md`, `.env.example`, `.gitignore`, `.gitattributes`, `package.json`/lockfile, Next.js/Vitest/Playwright/Drizzle configuration, and `.github/workflows/ci.yml`.
+- Auth: `src/lib/auth/*`, `src/proxy.ts`, `src/app/(auth)/*`, `src/app/auth/callback/route.ts`, `src/components/auth/*`; root/marketing layouts split without changing homepage content.
+- Database: `src/server/db/*`, `src/lib/database-config.ts`, `scripts/*`, `drizzle/0000_grey_bruce_banner.sql`, `0001_drop-timestamps.sql`, `0002_server-authorized-writes.sql`, snapshots/journal.
+- Launch flow: `src/lib/drops.ts`, `src/lib/countdown.ts`, `src/server/config.ts`, `src/server/http.ts`, `src/server/drops/service.ts`, `src/app/api/drops/*`, `src/app/dashboard/*`, `src/app/d/[slug]/page.tsx`, `src/components/drops/*`, and additive `globals.css` styles.
+- Share images: `src/server/share/image.tsx`, private `/api/drops/[id]/share`, public `/d/[slug]/opengraph-image`, protected share page/studio, and licensed `assets/fonts/*`.
+- Verification: `tests/unit/*`, `tests/integration/drops.test.mjs`, `tests/e2e/*`, and sanitized diagnostics helper.
+- Documentation: `README.md`, `docs/ARCHITECTURE.md`, `docs/DAY_2.md`, `docs/MIGRATIONS.md`, and `docs/SUPABASE_SETUP.md`.
+
+## Pushed checkpoint commits
+
+| Commit    | Checkpoint                                            |
+| --------- | ----------------------------------------------------- |
+| `97c4bad` | Permanent incremental workflow and Day 2 setup        |
+| `327ff7a` | Verified Supabase SSR session foundation              |
+| `c67bf88` | Organizer authentication UI and protection            |
+| `123ce56` | Owned drops schema and initial migrations             |
+| `177869d` | Draft creation and dashboard list                     |
+| `f3242fd` | Launch editing, publication, public pages             |
+| `c935999` | Real branded PNG renderer                             |
+| `87ec039` | Protected studio, download, social metadata           |
+| `816725f` | Minimal, Editorial, Poster themes                     |
+| `b43589d` | Server-only mutation privileges                       |
+| `612ed0b` | Applied SQL checksum verification and LF preservation |
+| `f7d6cc5` | Verified TLS for hosted environments                  |
+| `7f57dfb` | Public-page/PNG CI integration coverage               |
+| `baeaf67` | PostgreSQL test parser compatibility fix              |
+
+The final documentation commit hash is reported in the completion message. All commits stay on `feat/launch-builder`; main was not merged or force-pushed.
+
 ## Progress log
 
 CI compatibility fix: authenticated GitHub inspection found the disposable database timestamp test failing because Drizzle installs string timestamp parsers, while its earlier live path used Date values. Assertions now normalize both representations and verify the update trigger directly with PostgreSQL transaction time. Live tests also exercise the Drizzle-installed parsers. This changes test portability, not the schema or application behavior. All three live database checks and lint passed; GitHub CI is checked again after pushing.
