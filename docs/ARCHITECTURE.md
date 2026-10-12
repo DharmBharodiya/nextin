@@ -68,6 +68,20 @@ Runtime uses lazy Drizzle/Postgres clients with prepared statements disabled for
 | POST       | `/api/drops/[id]/close`     | Verified owner; end                                |
 | GET        | `/api/drops/[id]/share`     | Verified owner; private PNG preview/download       |
 | GET        | `/d/[slug]/opengraph-image` | Published projection; public PNG or 404            |
+| POST       | `/api/queue/[slug]`        | Verified visitor; empty JSON object and exact Origin; 201 new / 200 retry |
+| GET        | `/api/queue/[slug]`        | Verified visitor; own `{queue}` snapshot or null entry |
+| GET        | `/api/queue/[slug]/stats`  | Published-only aggregate `{stats}`; no participant data |
+
+Queue POST returns `{queue, created}`; GET returns `{queue}`. A snapshot contains
+safe launch facts, `canJoin`, own entry `{id, entryNumber, status, joinedAt}` or null,
+and actual `waitingAhead` or null. No visitor/owner IDs, email addresses, other entries,
+or server counter are serialized. Stats contain only slug, launch status, eligibility,
+total and waiting counts. Queue requests reject query parameters; the 1 KiB streamed
+JSON body must be an empty object. Identity, position, time, and status injection
+are rejected. All responses are no-store; private snapshots vary on Cookie.
+Errors are `{error, code}` with 400 invalid input, 401 missing/unverified session,
+403 invalid Origin, 404 missing/draft launch, 409 ineligible new join, or sanitized
+503 dependency failure. Domain operations independently verify sessions before DB access.
 
 Create/PATCH JSON is `{title, description, slug, capacity, startsAt, visualTheme}`. Capacity is an integer; start is ISO with an explicit offset. The browser converts local datetime to UTC. DTOs never include owner/email. Errors are `{error, fieldErrors?}`: 400 invalid input, 401 missing identity, 403 wrong/missing Origin, 404 absent/other-owner launch, 409 occupied slug/forbidden transition, 503 unavailable dependency. Private responses use no-store/Vary Cookie and omit provider details.
 

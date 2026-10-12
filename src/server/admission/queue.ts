@@ -99,10 +99,10 @@ export async function getVisitorQueueSnapshot(
       title: drops.title,
       capacity: drops.capacity,
       startsAt: drops.startsAt,
-      status: sql<QueueSnapshot["drop"]["status"]>`case when ${drops.status} = 'scheduled' and ${drops.startsAt} <= clock_timestamp() then 'live'::drop_status else ${drops.status} end`,
+      status: sql<QueueSnapshot["drop"]["status"]>`case when ${drops.status} = 'scheduled' and ${drops.startsAt} <= statement_timestamp() then 'live'::drop_status else ${drops.status} end`,
       visualTheme: drops.visualTheme,
     },
-    canJoin: sql<boolean>`${drops.status} in ('scheduled', 'live') and ${drops.startsAt} <= clock_timestamp()`,
+    canJoin: sql<boolean>`${drops.status} in ('scheduled', 'live') and ${drops.startsAt} <= statement_timestamp()`,
     entry: {
       id: queueEntries.id,
       entryNumber: queueEntries.entryNumber,
@@ -122,4 +122,19 @@ export async function getVisitorQueueSnapshot(
     entry: row.entry ? serializeQueueEntry(row.entry) : null,
     waitingAhead: row.entry ? row.waitingAhead : null,
   };
+}
+
+export async function getPublishedQueueStats(database: Database, slug: string) {
+  validSlug(slug);
+  const [stats] = await database.select({
+    slug: drops.slug,
+    status: sql<QueueSnapshot["drop"]["status"]>`case when ${drops.status} = 'scheduled' and ${drops.startsAt} <= statement_timestamp() then 'live'::drop_status else ${drops.status} end`,
+    canJoin: sql<boolean>`${drops.status} in ('scheduled', 'live') and ${drops.startsAt} <= statement_timestamp()`,
+    total: sql<number>`count(${queueEntries.id})`.mapWith(Number),
+    waiting: sql<number>`count(${queueEntries.id}) filter (where ${queueEntries.status} = 'waiting')`.mapWith(Number),
+  }).from(drops).leftJoin(queueEntries, eq(queueEntries.dropId, drops.id))
+    .where(and(eq(drops.slug, slug), ne(drops.status, "draft")))
+    .groupBy(drops.id);
+  if (!stats) throw new QueueError(404, "launch_not_found", "Launch not found.");
+  return stats;
 }

@@ -60,3 +60,13 @@ Tests exercise actual transaction code: 16 concurrent duplicate joins, persisten
 reconnection, insertion failure, outer rollback, a competing join behind rollback,
 launch-state restrictions, idempotent paused/ended retries, and private-entry isolation.
 This is correctness coverage, not a throughput or latency benchmark.
+
+## Queue API checkpoint validation
+
+Join/private status/public stats routes are implemented. Owner stats remain the
+dashboard checkpoint. Lint, typecheck, 91 unit tests, production build, and both
+desktop/mobile public-launch browser tests passed. PostgreSQL passed 14 live tests
+with one distinct-visitor CI-only case skipped. Browser checks exercise actual
+published counts, unauthenticated join/status rejection, injected identity-query
+rejection, and draft-stat concealment, alongside the existing public page and PNG.
+All public browser fixture launches were cleaned up.

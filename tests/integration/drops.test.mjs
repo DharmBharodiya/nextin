@@ -6,7 +6,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { connectDatabase } from "../../scripts/database.mjs";
 import * as schema from "../../src/server/db/schema.ts";
-import { joinQueueTransaction, getVisitorQueueSnapshot } from "../../src/server/admission/queue.ts";
+import { joinQueueTransaction, getVisitorQueueSnapshot, getPublishedQueueStats } from "../../src/server/admission/queue.ts";
 
 let client;
 let ownerId;
@@ -223,6 +223,22 @@ test("visitor status queries cannot read another visitor's private entry", async
     assert.equal(other.waitingAhead, null);
     assert.equal(JSON.stringify(other).includes(ownerId), false);
   }));
+
+test("published aggregate counts are authoritative and drafts remain concealed", async () =>
+  queueFixture(async ({ id, slug }) => {
+    assert.equal((await getPublishedQueueStats(queueDatabase, slug)).total, 0);
+    await joinQueueTransaction(queueDatabase, slug, ownerId);
+    const stats = await getPublishedQueueStats(queueDatabase, slug);
+    assert.equal(stats.total, 1);
+    assert.equal(stats.waiting, 1);
+    assert.equal(stats.canJoin, true);
+    assert.equal(JSON.stringify(stats).includes(ownerId), false);
+    assert.equal(JSON.stringify(stats).includes(id), false);
+  }));
+test("public aggregate queries reject draft launches", async () =>
+  queueFixture(async ({ slug }) => {
+    await assert.rejects(getPublishedQueueStats(queueDatabase, slug), { status: 404 });
+  }, "draft"));
 test("PostgreSQL enforces unique slugs and positive integer capacity", async () =>
   isolated(async (tx, drop) => {
     await assert.rejects(
