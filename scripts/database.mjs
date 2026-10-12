@@ -1,7 +1,6 @@
 import nextEnv from "@next/env";
 import postgres from "postgres";
-import { readFileSync } from "node:fs";
-import { X509Certificate } from "node:crypto";
+import { verifiedDatabaseTLS } from "../src/server/db/tls.mjs";
 nextEnv.loadEnvConfig(process.cwd());
 
 export function connectDatabase({ migration = false } = {}) {
@@ -18,20 +17,12 @@ export function connectDatabase({ migration = false } = {}) {
   if (!["postgres:", "postgresql:"].includes(url.protocol))
     throw new Error("Database URL is invalid.");
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  const ca = process.env.DATABASE_SSL_CA_PATH;
   return postgres(value, {
     max: 1,
     prepare: false,
     connect_timeout: 10,
     idle_timeout: 5,
-    ssl: local
-      ? false
-      : {
-          rejectUnauthorized: true,
-          ...(ca
-            ? { ca: new X509Certificate(readFileSync(ca)).toString() }
-            : {}),
-        },
+    ssl: local ? false : verifiedDatabaseTLS(),
     onnotice: () => {},
   });
 }

@@ -1,6 +1,6 @@
 # Supabase setup for Nextin
 
-Remote PostgreSQL connections verify TLS certificates. If the provider requires its downloadable CA certificate, set `DATABASE_SSL_CA_PATH` to that local file (and supply the certificate on the deployment host). Never disable certificate verification. Prefer the Session pooler on port 5432 when the direct endpoint is IPv6-only. Migration review and database tests are described in [MIGRATIONS.md](MIGRATIONS.md).
+Remote PostgreSQL connections verify TLS certificates and the connection hostname. Locally, set `DATABASE_SSL_CA_PATH` to the downloaded CA file. On Vercel, set the server-only `DATABASE_SSL_CA` environment variable to the full PEM certificate contents (including BEGIN/END lines); this takes precedence over the local path. Do not deploy a local Windows path or commit the certificate. Never disable verification. Prefer the Session pooler on port 5432 when the direct endpoint is IPv6-only. Migration review and database tests are described in [MIGRATIONS.md](MIGRATIONS.md).
 
 Use a real Supabase project for Auth and PostgreSQL. Do not paste credentials into chat or source control. Copy `.env.example` to the ignored `.env.local` and fill in actual values.
 
