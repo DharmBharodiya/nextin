@@ -13,3 +13,5 @@ The user authorized applying these reviewed migrations to a new empty Nextin Sup
 `npm run test:db` uses the configured confirmed test organizer for live Supabase, creates launches inside transactions, and rolls them back. It never creates or deletes live Auth users. CI uses an explicitly configured disposable localhost PostgreSQL service with a minimal provider schema fixture; those RLS/database tests do not claim to test live Supabase authentication.
 
 Day 3 will add queue, offer, claim, and sequence fields in later migrations. Nothing in these migrations implements admission or reservation.
+
+Run `npm run db:status` to confirm applied migration checksums and pending count. Never edit applied SQL, including comments. Git preserves LF for migration files on Windows and Linux. All three Day 2 migrations are applied and their checksums match the version-controlled sources.
