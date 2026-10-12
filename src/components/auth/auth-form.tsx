@@ -1,5 +1,5 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useId } from "react";
 import Link from "next/link";
 import { authenticate } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,8 @@ export function AuthForm({
   returnTo: string;
   configured: boolean;
 }) {
+  const instance = useId();
+  const fieldId = (name: string) => `auth-${mode}-${instance}-${name}`;
   const [state, action, pending] = useActionState(
     authenticate.bind(null, mode, returnTo),
     {},
@@ -41,9 +43,9 @@ export function AuthForm({
       ) : (
         <>
           <div className="field">
-            <label htmlFor="email">Email address</label>
+            <label htmlFor={fieldId("email")}>Email address</label>
             <input
-              id="email"
+              id={fieldId("email")}
               name="email"
               type="email"
               autoComplete="email"
@@ -52,19 +54,19 @@ export function AuthForm({
               disabled={pending || !configured}
               aria-invalid={!!state.fieldErrors?.email}
               aria-describedby={
-                state.fieldErrors?.email ? "email-error" : undefined
+                state.fieldErrors?.email ? fieldId("email-error") : undefined
               }
             />
             {state.fieldErrors?.email && (
-              <p id="email-error" className="field-error">
+              <p id={fieldId("email-error")} className="field-error">
                 {state.fieldErrors.email}
               </p>
             )}
           </div>
           <div className="field">
-            <label htmlFor="password">Password</label>
+            <label htmlFor={fieldId("password")}>Password</label>
             <input
-              id="password"
+              id={fieldId("password")}
               name="password"
               type="password"
               autoComplete={signup ? "new-password" : "current-password"}
@@ -75,19 +77,19 @@ export function AuthForm({
               aria-invalid={!!state.fieldErrors?.password}
               aria-describedby={
                 state.fieldErrors?.password
-                  ? "password-error"
+                  ? fieldId("password-error")
                   : signup
-                    ? "password-help"
+                    ? fieldId("password-help")
                     : undefined
               }
             />
             {signup && (
-              <p id="password-help" className="field-help">
+              <p id={fieldId("password-help")} className="field-help">
                 At least 8 characters.
               </p>
             )}
             {state.fieldErrors?.password && (
-              <p id="password-error" className="field-error">
+              <p id={fieldId("password-error")} className="field-error">
                 {state.fieldErrors.password}
               </p>
             )}

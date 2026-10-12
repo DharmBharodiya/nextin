@@ -87,10 +87,12 @@ test("organizer previews require sign-in and public placeholders remain availabl
       /noindex/,
     );
   }
-  for (const route of ["/d/preview", "/d/preview/status"]) {
-    await page.goto(route);
-    await expect(page.getByText(/claims are not available yet/)).toBeVisible();
-  }
+  await page.goto("/d/preview");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Nothing here. Yet.",
+  );
+  await page.goto("/d/preview/status");
+  await expect(page.getByText(/claims are not available yet/)).toBeVisible();
   const missingPage = await page.goto("/this-page-does-not-exist");
   expect(missingPage?.status()).toBe(404);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
