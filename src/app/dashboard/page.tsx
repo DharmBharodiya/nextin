@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireOrganizer } from "@/lib/auth/identity";
-import { listOwnDrops } from "@/server/drops/service";
+import { listOwnDropsWithQueue } from "@/server/drops/service";
 import { ButtonLink } from "@/components/ui/button";
 import { Eyebrow, Heading, Text } from "@/components/ui/typography";
 import { formatLaunchDate } from "@/lib/drops";
@@ -20,7 +20,7 @@ export default function DashboardPage() {
 }
 async function LaunchList() {
   await requireOrganizer();
-  const launches = await listOwnDrops();
+  const launches = await listOwnDropsWithQueue();
   return (
     <main id="main-content" className="workspace container">
       <div className="workspace-heading">
@@ -44,8 +44,10 @@ async function LaunchList() {
                 </div>
                 <div className="launch-row-details">
                   <span>
-                    {drop.capacity.toLocaleString("en")} invitations planned
+                    {drop.capacity.toLocaleString("en")} {drop.capacity === 1 ? "invitation" : "invitations"} planned
                   </span>
+                  <span>{drop.queue.total.toLocaleString("en")} in line · {drop.queue.waiting.toLocaleString("en")} waiting</span>
+                  <span className="field-help">{drop.canJoin ? "Accepting entries" : drop.status === "scheduled" ? "Opens at launch time" : drop.status === "draft" ? "Private draft" : "New entries closed"}</span>
                   <time dateTime={drop.startsAt}>
                     {formatLaunchDate(drop.startsAt)}
                   </time>
@@ -67,7 +69,7 @@ async function LaunchList() {
         </div>
       )}
       <p className="workspace-note">
-        Queue joining and invitation statistics arrive in Day 3.
+        Queue counts reflect saved entries. No invitations are being allocated yet.
       </p>
     </main>
   );

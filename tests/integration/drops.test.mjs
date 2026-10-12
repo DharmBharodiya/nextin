@@ -7,6 +7,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { connectDatabase } from "../../scripts/database.mjs";
 import * as schema from "../../src/server/db/schema.ts";
 import { joinQueueTransaction, getVisitorQueueSnapshot, getPublishedQueueStats } from "../../src/server/admission/queue.ts";
+import { getOwnedQueueStats } from "../../src/server/admission/stats.ts";
 
 let client;
 let ownerId;
@@ -238,6 +239,22 @@ test("published aggregate counts are authoritative and drafts remain concealed",
 test("public aggregate queries reject draft launches", async () =>
   queueFixture(async ({ slug }) => {
     await assert.rejects(getPublishedQueueStats(queueDatabase, slug), { status: 404 });
+  }, "draft"));
+
+test("owner statistics count actual membership and refuse another owner's access", async () =>
+  queueFixture(async ({ id, slug }) => {
+    assert.equal((await getOwnedQueueStats(queueDatabase, id, ownerId)).total, 0);
+    await joinQueueTransaction(queueDatabase, slug, ownerId);
+    assert.deepEqual(await getOwnedQueueStats(queueDatabase, id, ownerId), { total: 1, waiting: 1, status: "live", canJoin: true });
+    await assert.rejects(getOwnedQueueStats(queueDatabase, id, randomUUID()), { status: 404 });
+    await assert.rejects(getOwnedQueueStats(queueDatabase, "invalid-id", ownerId), { status: 404 });
+    await client`update public.drops set status = 'paused' where id = ${id}`;
+    assert.deepEqual(await getOwnedQueueStats(queueDatabase, id, ownerId), { total: 1, waiting: 1, status: "paused", canJoin: false });
+  }));
+test("only the organizer can query draft queue statistics", async () =>
+  queueFixture(async ({ id }) => {
+    assert.deepEqual(await getOwnedQueueStats(queueDatabase, id, ownerId), { total: 0, waiting: 0, status: "draft", canJoin: false });
+    await assert.rejects(getOwnedQueueStats(queueDatabase, id, randomUUID()), { status: 404 });
   }, "draft"));
 test("PostgreSQL enforces unique slugs and positive integer capacity", async () =>
   isolated(async (tx, drop) => {

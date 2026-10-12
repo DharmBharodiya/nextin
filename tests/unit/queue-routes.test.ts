@@ -1,10 +1,11 @@
 import { beforeEach, expect, it, vi } from "vitest";
-const { visitor, database, join, snapshot, stats } = vi.hoisted(() => ({
+const { visitor, organizer, database, join, snapshot, stats, ownedStats } = vi.hoisted(() => ({
   visitor: vi.fn(), database: vi.fn(() => ({ fixture: true })),
-  join: vi.fn(), snapshot: vi.fn(), stats: vi.fn(),
+  organizer: vi.fn(), join: vi.fn(), snapshot: vi.fn(), stats: vi.fn(), ownedStats: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/auth/identity", () => ({ getVerifiedVisitor: visitor, getVerifiedOrganizer: vi.fn() }));
+vi.mock("@/lib/auth/identity", () => ({ getVerifiedVisitor: visitor, getVerifiedOrganizer: organizer }));
+vi.mock("@/server/admission/stats", () => ({ queueCountFields: {}, getOwnedQueueStats: ownedStats }));
 vi.mock("@/server/db/client", () => ({ getDatabase: database }));
 vi.mock("@/server/admission/queue", async (original) => ({
   ...(await original<typeof import("@/server/admission/queue")>()),
@@ -12,6 +13,7 @@ vi.mock("@/server/admission/queue", async (original) => ({
 }));
 import { GET, POST } from "@/app/api/queue/[slug]/route";
 import { GET as GET_STATS } from "@/app/api/queue/[slug]/stats/route";
+import { GET as GET_OWNER_STATS } from "@/app/api/drops/[id]/queue/route";
 import { QueueError } from "@/server/admission/queue";
 import { joinQueue, getMyQueueStatus } from "@/server/admission/service";
 
@@ -26,6 +28,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("APP_URL", "http://localhost:3000");
   visitor.mockResolvedValue({ id: "server-verified-visitor" });
+  organizer.mockResolvedValue({ id: "server-verified-owner" });
+  ownedStats.mockResolvedValue({ total: 4, waiting: 4, canJoin: true, status: "live" });
   join.mockResolvedValue({ created: true, entry: queue.entry });
   snapshot.mockResolvedValue(queue);
   stats.mockResolvedValue({ slug: "test-launch", total: 4, waiting: 4, canJoin: true, status: "live" });
@@ -90,4 +94,19 @@ it("public statistics require no session and expose aggregates rather than parti
   expect(visitor).not.toHaveBeenCalled();
   stats.mockRejectedValue(new QueueError(404, "launch_not_found", "Launch not found."));
   expect((await GET_STATS(new Request("http://localhost:3000/api/queue/test-launch/stats"), context)).status).toBe(404);
+});
+it("owner statistics bind the server's identity and protect access and cache headers", async () => {
+  const params = { params: Promise.resolve({ id: "a0000000-0000-4000-8000-000000000001" }) };
+  const url = "http://localhost:3000/api/drops/a0000000-0000-4000-8000-000000000001/queue";
+  organizer.mockResolvedValue(null);
+  expect((await GET_OWNER_STATS(new Request(url), params)).status).toBe(401);
+  expect(ownedStats).not.toHaveBeenCalled();
+  organizer.mockResolvedValue({ id: "server-verified-owner" });
+  const response = await GET_OWNER_STATS(new Request(url), params);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toContain("no-store");
+  expect(ownedStats).toHaveBeenCalledWith({ fixture: true }, "a0000000-0000-4000-8000-000000000001", "server-verified-owner");
+  ownedStats.mockRejectedValue(new QueueError(404, "launch_not_found", "Launch not found."));
+  expect((await GET_OWNER_STATS(new Request(url), params)).status).toBe(404);
+  expect((await GET_OWNER_STATS(new Request(`${url}?ownerId=another-owner`), params)).status).toBe(400);
 });

@@ -71,6 +71,7 @@ Runtime uses lazy Drizzle/Postgres clients with prepared statements disabled for
 | POST       | `/api/queue/[slug]`        | Verified visitor; empty JSON object and exact Origin; 201 new / 200 retry |
 | GET        | `/api/queue/[slug]`        | Verified visitor; own `{queue}` snapshot or null entry |
 | GET        | `/api/queue/[slug]/stats`  | Published-only aggregate `{stats}`; no participant data |
+| GET        | `/api/drops/[id]/queue`   | Verified owner; private aggregate `{stats}`, status and eligibility |
 
 Queue POST returns `{queue, created}`; GET returns `{queue}`. A snapshot contains
 safe launch facts, `canJoin`, own entry `{id, entryNumber, status, joinedAt}` or null,
@@ -85,7 +86,15 @@ Errors are `{error, code}` with 400 invalid input, 401 missing/unverified sessio
 
 Create/PATCH JSON is `{title, description, slug, capacity, startsAt, visualTheme}`. Capacity is an integer; start is ISO with an explicit offset. The browser converts local datetime to UTC. DTOs never include owner/email. Errors are `{error, fieldErrors?}`: 400 invalid input, 401 missing identity, 403 wrong/missing Origin, 404 absent/other-owner launch, 409 occupied slug/forbidden transition, 503 unavailable dependency. Private responses use no-store/Vary Cookie and omit provider details.
 
-Edits and state transitions lock the owned row inside a transaction. Published slugs remain stable; ended launches cannot edit/resume. Publication chooses scheduled/live from database time. Scheduled display becomes live at its start without cron or admission allocation. Repeating publish/pause/close in the resulting state is idempotent. No deletion UI or statistics endpoint is implemented.
+Edits and state transitions lock the owned row inside a transaction. Published slugs remain stable; ended launches cannot edit/resume. Publication chooses scheduled/live from database time. Scheduled display becomes live at its start without cron or admission allocation. Repeating publish/pause/close in the resulting state is idempotent. No deletion UI is implemented.
+
+Dashboard list and management reads bind verified owner IDs and project actual
+total/waiting counts plus launch eligibility in the same SQL statement as the launch.
+Indexed correlated counts explicitly qualify the outer drop ID, including in
+Drizzle single-table selections. The owner-only stats endpoint repeats identity
+and ownership checks; other-owner or missing launches both return 404. Refresh
+queue counts uses a server refresh with loading state. No offer, claim, remaining
+inventory, or performance counter is invented.
 
 ## Public pages and share images
 

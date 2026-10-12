@@ -14,6 +14,7 @@ test("verified visitor joins once, keeps their place, and reconnects securely", 
   const slug = `nextin-visitor-test-${randomUUID()}`;
   const database = connectDatabase();
   let owner = "";
+  let dropId = "";
   let created = false;
   let stage = "verified fixture identity";
   try {
@@ -24,7 +25,8 @@ test("verified visitor joins once, keeps their place, and reconnects securely", 
     if (result.error || !result.data.user?.email_confirmed_at) throw new Error("Test identity unavailable.");
     owner = result.data.user.id;
     await auth.auth.signOut({ scope: "local" });
-    await database`insert into public.drops (owner_id,slug,title,description,capacity,starts_at,status,visual_theme) values (${owner},${slug},'Nextin visitor queue test','Temporary launch for the authorized visitor journey.',1,'2000-01-01T12:00:00Z','live','minimal')`;
+    const [drop] = await database`insert into public.drops (owner_id,slug,title,description,capacity,starts_at,status,visual_theme) values (${owner},${slug},'Nextin visitor queue test','Temporary launch for the authorized visitor journey.',1,'2000-01-01T12:00:00Z','live','minimal') returning id`;
+    dropId = drop.id;
     created = true;
     stage = "visitor authentication return";
     await page.goto(`/d/${slug}`);
@@ -60,6 +62,7 @@ test("verified visitor joins once, keeps their place, and reconnects securely", 
     await page.reload();
     await expect(page.getByTestId("queue-number")).toHaveText("#1");
     await expect(page.getByRole("button", { name: "Refresh status" })).toBeEnabled();
+    const savedCookies = await context.cookies();
     expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath("waiting-room.png"), fullPage: true });
@@ -81,6 +84,27 @@ test("verified visitor joins once, keeps their place, and reconnects securely", 
     await expect(page.getByTestId("queue-number")).toHaveCount(0);
     await page.goto(`/d/${slug}/status`);
     await expect(page).toHaveURL(/\/login\?next=/);
+    stage = "real organizer queue counts";
+    await context.addCookies(savedCookies);
+    await page.goto("/dashboard");
+    const row = page.locator(".launch-row").filter({ hasText: slug });
+    await expect(row).toContainText("1 in line · 1 waiting");
+    await row.click();
+    await expect(page.getByTestId("organizer-queue-total")).toHaveText("1");
+    await expect(page.getByTestId("organizer-queue-waiting")).toHaveText("1");
+    const ownerStats = await page.request.get(`/api/drops/${dropId}/queue`);
+    expect(ownerStats.status()).toBe(200);
+    expect(await ownerStats.json()).toEqual({ stats: { total: 1, waiting: 1, status: "live", canJoin: true } });
+    expect(ownerStats.headers()["cache-control"]).toContain("no-store");
+    await page.getByRole("button", { name: "Refresh queue counts" }).click();
+    await expect(page.getByTestId("organizer-queue-total")).toHaveText("1");
+    expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath("organizer-queue-counts.png"), fullPage: true,
+      mask: [page.locator(".organizer-email")], maskColor: "#FAFAF9" });
+    stage = "test session logout";
+    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await expect(page).toHaveURL(/\/login\?message=signed-out$/);
+    expect((await page.request.get(`/api/drops/${dropId}/queue`)).status()).toBe(401);
   } catch (error) {
     await context.setOffline(false).catch(() => {});
     await page.goto("about:blank", { timeout: 2000 }).catch(() => {});

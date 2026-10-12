@@ -82,3 +82,15 @@ retries, refresh persistence, offline/reconnect, expired cookies, public queue A
 and homepage/protected-route regressions. Scoped launches/entries were cleaned up.
 Desktop and 320px screenshots were visually reviewed; axe found no waiting-room
 violations. `DESIGN_SYSTEM.md` records existing approved rules without redesign.
+
+## Organizer-count checkpoint validation
+
+Dashboard and launch management now read owner-filtered total/waiting counts
+from the same PostgreSQL snapshot as launch facts. The private statistics API
+checks verified ownership, conceals other owners' launches, and disables caching.
+An actual database regression test protects correlated count qualification.
+Lint, typecheck, 98 unit tests, and production build passed. PostgreSQL passed
+16 live tests; the distinct-visitor fixture test remains CI-only. All 22 browser
+tests passed, including the preserved Day 2 launch/share-card journey and real
+visitor entry reflected in organizer counts, refresh, logout, and private API
+denial. Desktop/mobile layouts and accessibility were checked; fixtures cleaned up.
