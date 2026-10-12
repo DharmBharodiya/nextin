@@ -49,3 +49,14 @@ migration checksums match; no pending migrations. Six live PostgreSQL tests
 passed, exercising Day 2 constraints plus queue uniqueness, foreign keys,
 immutable identity/number/join time, and visitor-only RLS/direct-write denial.
 Tests create scoped launches inside rolled-back transactions, never live Auth users.
+
+## FIFO checkpoint validation
+
+Lint, typecheck, and 76 unit tests passed. The local PostgreSQL suite passed
+12 tests with one explicitly skipped distinct-visitor case; that case runs only
+in disposable CI PostgreSQL with synthetic Auth-schema fixtures. Live tests use
+the authorized organizer as a verified visitor and clean up only scoped launches.
+Tests exercise actual transaction code: 16 concurrent duplicate joins, persistent
+reconnection, insertion failure, outer rollback, a competing join behind rollback,
+launch-state restrictions, idempotent paused/ended retries, and private-entry isolation.
+This is correctness coverage, not a throughput or latency benchmark.

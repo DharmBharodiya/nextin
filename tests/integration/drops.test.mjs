@@ -5,9 +5,13 @@ import { createClient } from "@supabase/supabase-js";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { connectDatabase } from "../../scripts/database.mjs";
+import * as schema from "../../src/server/db/schema.ts";
+import { joinQueueTransaction, getVisitorQueueSnapshot } from "../../src/server/admission/queue.ts";
 
 let client;
 let ownerId;
+let queueDatabase;
+const fixtureVisitors = [];
 const rollback = Symbol("rollback-test-data");
 before(async () => {
   try {
@@ -17,7 +21,7 @@ before(async () => {
         throw new Error("Fixtures require disposable local CI PostgreSQL.");
       process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
       process.env.MIGRATION_DATABASE_URL = process.env.TEST_DATABASE_URL;
-      client = connectDatabase();
+      client = connectDatabase({ max: 5 });
       // This small provider fixture belongs only to the disposable CI database.
       // Live Supabase authentication is tested separately, never simulated here.
       await client.unsafe(`CREATE SCHEMA IF NOT EXISTS auth;
@@ -28,8 +32,13 @@ before(async () => {
       ownerId = randomUUID();
       await client`insert into auth.users (id) values (${ownerId})`;
       await migrate(drizzle(client), { migrationsFolder: "./drizzle" });
+      for (let i = 0; i < 12; i++) {
+        const id = randomUUID();
+        await client`insert into auth.users (id) values (${id})`;
+        fixtureVisitors.push(id);
+      }
     } else {
-      client = connectDatabase({ migration: true });
+      client = connectDatabase({ migration: true, max: 5 });
       if (!process.env.E2E_TEST_EMAIL || !process.env.E2E_TEST_PASSWORD)
         throw new Error("A configured confirmed test organizer is required.");
       const auth = createClient(
@@ -49,6 +58,7 @@ before(async () => {
     }
     // Exercise the same Drizzle-installed parsers in hosted and disposable runs.
     drizzle(client);
+    queueDatabase = drizzle(client, { schema });
   } catch {
     throw new Error(
       "Database test setup failed; configuration and credentials omitted.",
@@ -56,6 +66,9 @@ before(async () => {
   }
 });
 after(async () => {
+  // Synthetic identities are only ever created/deleted in guarded disposable CI PostgreSQL.
+  if (client && process.env.TEST_DATABASE_URL)
+    await client`delete from auth.users where id in ${client([ownerId, ...fixtureVisitors])}`;
   await client?.end({ timeout: 1 });
 });
 
@@ -88,6 +101,127 @@ test("owned drafts persist UTC instants, defaults, and update timestamps", async
       await tx`select updated_at, updated_at = transaction_timestamp() as is_transaction_time from public.drops where id = ${drop.id}`;
     assert.equal(updated.is_transaction_time, true);
     assert.ok(new Date(updated.updated_at).getTime() >= new Date(drop.updated_at).getTime());
+  }));
+
+async function queueFixture(run, state = "live", start = "2000-01-01T00:00:00Z") {
+  const slug = `nextin-queue-test-${randomUUID()}`;
+  const [drop] = await client`insert into public.drops (owner_id,slug,title,capacity,starts_at,status) values (${ownerId},${slug},'Nextin FIFO test launch',1,${start},${state}) returning id`;
+  try {
+    await run({ id: drop.id, slug });
+  } catch (error) {
+    // Preserve assertion diagnostics without leaking database rows, connection URLs, or account data.
+    if (error?.code === "ERR_ASSERTION") throw error;
+    throw new Error("Queue PostgreSQL check failed; database details omitted.");
+  } finally {
+    const removed = await client`delete from public.drops where id = ${drop.id} and owner_id = ${ownerId} and slug = ${slug} returning id`;
+    assert.equal(removed.length, 1, "Only this test's launch is cleaned up");
+  }
+}
+
+test("transactional joining persists and concurrent duplicate retries consume one position", async () =>
+  queueFixture(async ({ id, slug }) => {
+    const results = await Promise.all(Array.from({ length: 16 }, () => joinQueueTransaction(queueDatabase, slug, ownerId)));
+    assert.equal(results.filter(r => r.created).length, 1);
+    assert.equal(new Set(results.map(r => r.entry.id)).size, 1);
+    assert.ok(results.every(r => r.entry.entryNumber === 1));
+    const [counts] = await client`select next_entry_number, (select count(*)::int from public.queue_entries where drop_id = ${id}) as entries from public.drops where id = ${id}`;
+    assert.equal(counts.next_entry_number, 2);
+    assert.equal(counts.entries, 1);
+    const reconnected = connectDatabase();
+    try {
+      const snapshot = await getVisitorQueueSnapshot(drizzle(reconnected, { schema }), slug, ownerId);
+      assert.equal(snapshot.entry.id, results[0].entry.id);
+      assert.equal(snapshot.entry.entryNumber, 1);
+      assert.equal(snapshot.waitingAhead, 0);
+    } finally { await reconnected.end({ timeout: 1 }); }
+  }));
+
+test("distinct concurrent visitors get unique durable FIFO numbers beyond invitation capacity", { skip: !process.env.TEST_DATABASE_URL }, async () =>
+  queueFixture(async ({ id, slug }) => {
+    const first = await joinQueueTransaction(queueDatabase, slug, ownerId);
+    const results = await Promise.all(fixtureVisitors.map(visitor => joinQueueTransaction(queueDatabase, slug, visitor)));
+    assert.equal(first.entry.entryNumber, 1);
+    assert.deepEqual(results.map(r => r.entry.entryNumber).sort((a,b) => a-b), Array.from({ length: 12 }, (_, i) => i + 2));
+    assert.equal(new Set(results.map(r => r.entry.id)).size, 12);
+    const rows = await client`select entry_number from public.queue_entries where drop_id = ${id} order by entry_number`;
+    assert.deepEqual(rows.map(r => r.entry_number), Array.from({ length: 13 }, (_, i) => i + 1));
+    for (const visitor of fixtureVisitors) {
+      const snapshot = await getVisitorQueueSnapshot(queueDatabase, slug, visitor);
+      assert.equal(snapshot.waitingAhead, snapshot.entry.entryNumber - 1);
+    }
+    const [drop] = await client`select next_entry_number from public.drops where id = ${id}`;
+    assert.equal(drop.next_entry_number, 14);
+  }));
+
+test("failed insertion and rolled-back outer transactions restore the queue counter", async () =>
+  queueFixture(async ({ id, slug }) => {
+    await assert.rejects(joinQueueTransaction(queueDatabase, slug, randomUUID()), error => (error.cause?.code || error.code) === "23503");
+    await assert.rejects(queueDatabase.transaction(async tx => {
+      await joinQueueTransaction(tx, slug, ownerId);
+      throw rollback;
+    }), error => error === rollback);
+    const [drop] = await client`select next_entry_number from public.drops where id = ${id}`;
+    assert.equal(drop.next_entry_number, 1);
+    assert.equal((await client`select id from public.queue_entries where drop_id = ${id}`).length, 0);
+    assert.equal((await joinQueueTransaction(queueDatabase, slug, ownerId)).entry.entryNumber, 1);
+  }));
+
+test("a join behind a rolled-back allocation receives the unconsumed first position", { timeout: 20000 }, async () =>
+  queueFixture(async ({ id, slug }) => {
+    let release;
+    let ready;
+    const held = new Promise(resolve => { release = resolve; });
+    const allocated = new Promise(resolve => { ready = resolve; });
+    const rollingBack = queueDatabase.transaction(async tx => {
+      await joinQueueTransaction(tx, slug, ownerId);
+      ready();
+      await held;
+      throw rollback;
+    }).catch(error => { if (error !== rollback) throw error; });
+    await Promise.race([allocated, rollingBack.then(() => { throw new Error("Allocation failed before lock barrier"); })]);
+    const following = joinQueueTransaction(queueDatabase, slug, ownerId);
+    release();
+    await rollingBack;
+    const result = await following;
+    assert.equal(result.created, true);
+    assert.equal(result.entry.entryNumber, 1);
+    const [drop] = await client`select next_entry_number from public.drops where id = ${id}`;
+    assert.equal(drop.next_entry_number, 2);
+  }));
+
+test("new joins reject drafts, paused, ended, and not-yet-started launches", async () => {
+  for (const state of ["draft", "paused", "ended", "scheduled"]) {
+    await queueFixture(async ({ id, slug }) => {
+      await assert.rejects(joinQueueTransaction(queueDatabase, slug, ownerId), { status: state === "draft" ? 404 : 409 });
+      const [drop] = await client`select next_entry_number from public.drops where id = ${id}`;
+      assert.equal(drop.next_entry_number, 1);
+      if (state === "draft") await assert.rejects(getVisitorQueueSnapshot(queueDatabase, slug, ownerId), { status: 404 });
+    }, state, "2030-01-01T00:00:00Z");
+  }
+});
+
+test("scheduled launches open on database time and paused/ended retries retain the original entry", async () =>
+  queueFixture(async ({ id, slug }) => {
+    const first = await joinQueueTransaction(queueDatabase, slug, ownerId);
+    assert.equal((await getVisitorQueueSnapshot(queueDatabase, slug, ownerId)).drop.status, "live");
+    for (const state of ["paused", "ended"]) {
+      await client`update public.drops set status = ${state} where id = ${id}`;
+      const retry = await joinQueueTransaction(queueDatabase, slug, ownerId);
+      assert.equal(retry.created, false);
+      assert.deepEqual(retry.entry, first.entry);
+      const snapshot = await getVisitorQueueSnapshot(queueDatabase, slug, ownerId);
+      assert.equal(snapshot.entry.id, first.entry.id);
+      assert.equal(snapshot.canJoin, false);
+    }
+  }, "scheduled"));
+
+test("visitor status queries cannot read another visitor's private entry", async () =>
+  queueFixture(async ({ slug }) => {
+    await joinQueueTransaction(queueDatabase, slug, ownerId);
+    const other = await getVisitorQueueSnapshot(queueDatabase, slug, randomUUID());
+    assert.equal(other.entry, null);
+    assert.equal(other.waitingAhead, null);
+    assert.equal(JSON.stringify(other).includes(ownerId), false);
   }));
 test("PostgreSQL enforces unique slugs and positive integer capacity", async () =>
   isolated(async (tx, drop) => {
@@ -168,6 +302,8 @@ test("queue constraints enforce unique visitors, positive positions, and foreign
     assert.equal(entry.status, "waiting");
     assert.ok(new Date(entry.joined_at).getTime() > 0);
     assert.equal(drop.next_entry_number, 1);
+    if (fixtureVisitors.length)
+      await assert.rejects(tx.savepoint(sp => sp`insert into public.queue_entries (drop_id,visitor_id,entry_number) values (${drop.id},${fixtureVisitors[0]},1)`), { code: "23505" });
     await assert.rejects(tx.savepoint(sp => sp`insert into public.queue_entries (drop_id,visitor_id,entry_number) values (${drop.id},${ownerId},2)`), { code: "23505" });
     await assert.rejects(tx.savepoint(sp => sp`insert into public.queue_entries (drop_id,visitor_id,entry_number) values (${drop.id},${ownerId},0)`), { code: "23514" });
     await assert.rejects(tx.savepoint(sp => sp`insert into public.queue_entries (drop_id,visitor_id,entry_number) values (${drop.id},${randomUUID()},2)`), { code: "23503" });

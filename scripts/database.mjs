@@ -3,7 +3,9 @@ import postgres from "postgres";
 import { verifiedDatabaseTLS } from "../src/server/db/tls.mjs";
 nextEnv.loadEnvConfig(process.cwd());
 
-export function connectDatabase({ migration = false } = {}) {
+export function connectDatabase({ migration = false, max = 1 } = {}) {
+  if (!Number.isInteger(max) || max < 1 || max > 5)
+    throw new Error("Database pool size must be between 1 and 5.");
   const value =
     (migration && process.env.MIGRATION_DATABASE_URL) ||
     process.env.DATABASE_URL;
@@ -18,7 +20,7 @@ export function connectDatabase({ migration = false } = {}) {
     throw new Error("Database URL is invalid.");
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
   return postgres(value, {
-    max: 1,
+    max,
     prepare: false,
     connect_timeout: 10,
     idle_timeout: 5,

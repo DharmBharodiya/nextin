@@ -89,9 +89,43 @@ Browser coverage includes protected access, confirmed-account session/logout, cr
 
 CI uses disposable PostgreSQL 17 and a minimal Auth-schema fixture, applies real migrations, and checks hashes, constraints/RLS, and public-page/PNG rendering without hosted secrets. Live organizer tests skip without explicit credentials; fixtures do not claim provider authentication coverage. A real confirmation-email click still needs mailbox participation. Chromium tests are not full cross-browser certification or a performance benchmark.
 
-## Day 3, not implemented
+## Day 3 transactional queue
 
-Add queue entries, per-drop sequence, offers, and claims in new migrations. Domain code belongs in `src/server/admission/`; proposed endpoints cover verified visitor join/status, verified recipient claim, and owner statistics. Supabase Cron can expire offers through the same domain transaction rules. Introduce Storage only when needed.
+`queue_entries` and the per-drop `next_entry_number` are versioned in migration
+0003. Entries have a positive assigned integer, verified-user foreign key,
+timezone-aware join/update times, and `waiting` status. Membership and numbers
+are unique per drop; database triggers make assigned identity/number/time immutable.
+Only an entry's visitor can read it through client RLS, and client writes are revoked.
+
+`src/server/admission/queue.ts` is the shared server-only transaction primitive.
+At READ COMMITTED it locks the published drop with `SELECT FOR UPDATE`, checks
+for an existing visitor entry, checks launch eligibility using database wall time
+after locking, increments the drop counter, and inserts the entry atomically.
+Duplicate retries return the same entry without advancing the counter, including
+after pause/end. Drafts return 404; new paused/ended/future-start joins return 409.
+Scheduled launches open at their start instant without cron. FIFO is the order of
+successful serialized transactions committing on that drop, not browser timestamps
+or the order requests began. PostgreSQL does not promise fairness between requests
+that race to acquire a row lock. A rolled-back transaction consumes no number.
+This uses [PostgreSQL row locking](https://www.postgresql.org/docs/current/explicit-locking.html).
+
+Status uses one SQL statement for the published launch, only the caller's entry,
+and the actual number of waiting entries ahead. Assigned numbers remain stable;
+they are not a fabricated countdown, estimated wait, or moving rank. Queue length
+is independent of invitation capacity; no capacity is allocated on Day 3.
+The integer counter stops accepting new entries before overflow (2,147,483,647).
+Launch edits/publication/pause/close already lock the same row, so conflicting
+state changes serialize with joining. Always acquire the drop lock before entries
+in future admission operations to maintain a consistent lock order.
+
+Database tests execute the same TypeScript domain through `tsx` with the server-only
+module condition. Live tests use only the authorized account and scoped launches
+with cleanup. Multiple synthetic visitors are restricted to guarded disposable CI
+PostgreSQL, never provider Auth. Concurrency is tested with a five-connection pool.
+
+## Day 4 admission, not implemented
+
+Add offers and claims in new migrations. Domain code belongs in `src/server/admission/`; future endpoints cover verified recipient claims and owner invitation statistics. Supabase Cron can expire offers through the same domain transaction rules. Introduce Storage only when needed.
 
 Join assigns durable FIFO position transactionally and enforces one verified visitor per drop. Serialize competing capacity operations on the drop row. Active offers plus confirmed claims must never exceed capacity; expired offers cannot be claimed. Enforce unique entry/offer claims and idempotent retries in PostgreSQL, then test conflicting real transactions. Capacity edits must account for occupied inventory once those entities exist. Statistics must be authoritative. Measure before optimizing; no benchmark is fabricated.
 

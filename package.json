@@ -15,7 +15,7 @@
     "db:check": "node scripts/check-database.mjs",
     "db:status": "node scripts/check-migrations.mjs",
     "db:migrate": "node scripts/migrate.mjs",
-    "test:db": "node --test tests/integration/*.test.mjs"
+    "test:db": "node --import tsx --conditions=react-server --test tests/integration/*.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
