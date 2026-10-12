@@ -125,4 +125,6 @@ Vercel deployment, Supabase Cron/Storage setup, SMTP settings if needed, and Git
 
 `GET /api/drops/[id]/share` verifies identity and ownership independently and returns a private, uncached 1200 × 630 PNG. Drafts are previewable only here. `?download=1` adds an attachment filename derived from the validated slug.
 
+The optional `theme=minimal|editorial|poster` query selects a private preview/download template; invalid values return 400. This choice does not mutate the launch. The public image always uses the launch's saved `visual_theme`, edited through the authorized launch form.
+
 `GET /d/[slug]/opengraph-image` uses the same published-only projection as the public launch page; missing launches and drafts return 404. Public page metadata explicitly supplies canonical, Open Graph, and Twitter URLs using trusted `APP_URL`. The endpoint is a normal Route Handler so dynamic image metadata does not propagate into the future status page. Both paths use [Next.js ImageResponse](https://nextjs.org/docs/app/api-reference/functions/image-response) and locally bundled licensed static fonts. Image generation requires no external service, storage bucket, privileged Auth key, or queue statistics.

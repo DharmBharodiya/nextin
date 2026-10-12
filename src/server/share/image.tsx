@@ -32,13 +32,19 @@ function loadFonts() {
   ));
 }
 
-export async function renderLaunchCard(drop: CardLaunch) {
+export async function renderLaunchCard(
+  drop: CardLaunch,
+  theme: Launch["visualTheme"] = "editorial",
+) {
+  const dark = theme === "poster";
+  const editorial = theme === "editorial";
+  const border = dark ? "#303033" : "#E3E3E1";
   const titleSize =
-    drop.title.length > 80 ? 62 : drop.title.length > 45 ? 76 : 94;
+    drop.title.length > 80 ? 44 : drop.title.length > 45 ? 62 : 94;
   const label = {
     fontFamily: "Geist Mono",
     fontSize: 15,
-    color: "#666664",
+    color: dark ? "#929296" : "#666664",
     letterSpacing: 1.5,
   };
   return new ImageResponse(
@@ -48,8 +54,8 @@ export async function renderLaunchCard(drop: CardLaunch) {
         flexDirection: "column",
         width: "100%",
         height: "100%",
-        background: "#FAFAF9",
-        color: "#121212",
+        background: dark ? "#0D0D0E" : "#FAFAF9",
+        color: dark ? "#F3F3F1" : "#121212",
         padding: "44px 64px",
         fontFamily: "Geist",
         fontWeight: 400,
@@ -61,7 +67,7 @@ export async function renderLaunchCard(drop: CardLaunch) {
           justifyContent: "space-between",
           alignItems: "center",
           paddingBottom: 24,
-          borderBottom: "1px solid #E3E3E1",
+          borderBottom: `1px solid ${border}`,
         }}
       >
         <div style={{ display: "flex", fontSize: 32, letterSpacing: -1.5 }}>
@@ -81,9 +87,9 @@ export async function renderLaunchCard(drop: CardLaunch) {
         <div
           style={{
             display: "flex",
-            fontFamily: "Instrument Serif",
-            fontStyle: "italic",
-            fontSize: 36,
+            fontFamily: editorial ? "Geist Mono" : "Instrument Serif",
+            fontStyle: editorial ? "normal" : "italic",
+            fontSize: editorial ? 17 : 36,
             marginBottom: 18,
           }}
         >
@@ -93,9 +99,13 @@ export async function renderLaunchCard(drop: CardLaunch) {
           style={{
             display: "flex",
             fontSize: titleSize,
+            fontFamily: editorial ? "Instrument Serif" : "Geist",
+            fontStyle: editorial ? "italic" : "normal",
             lineHeight: 1.04,
-            letterSpacing: -3,
-            overflowWrap: "anywhere",
+            letterSpacing: editorial ? -1 : -3,
+            wordBreak: drop.title.split(/\s+/).some((word) => word.length > 25)
+              ? "break-all"
+              : "normal",
           }}
         >
           {drop.title}
@@ -105,7 +115,7 @@ export async function renderLaunchCard(drop: CardLaunch) {
         style={{
           display: "flex",
           justifyContent: "space-between",
-          borderTop: "1px solid #E3E3E1",
+          borderTop: `1px solid ${border}`,
           paddingTop: 24,
         }}
       >

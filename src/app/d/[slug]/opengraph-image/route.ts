@@ -11,5 +11,5 @@ export async function GET(
       status: 404,
       headers: { "Cache-Control": "no-store" },
     });
-  return renderLaunchCard(drop);
+  return renderLaunchCard(drop, drop.visualTheme);
 }

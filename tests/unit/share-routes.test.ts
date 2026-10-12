@@ -41,7 +41,7 @@ it("downloads an owner's real draft PNG with private cache headers", async () =>
   expect(response.headers.get("vary")).toBe("Cookie");
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   expect(response.headers.get("content-disposition")).toBe(
-    'attachment; filename="nextin-real-launch.png"',
+    'attachment; filename="nextin-real-launch-minimal.png"',
   );
   const png = Buffer.from(await response.arrayBuffer());
   expect(png.readUInt32BE(16)).toBe(1200);
@@ -68,6 +68,13 @@ it("never renders a public image for missing or draft launches", async () => {
   );
   expect(response.status).toBe(404);
   expect(await response.text()).toBe("");
+});
+it("rejects unsupported card themes", async () => {
+  const response = await GET(
+    new Request("http://localhost:3000/api/drops/test/share?theme=unapproved"),
+    { params: Promise.resolve({ id: "test" }) },
+  );
+  expect(response.status).toBe(400);
 });
 it("renders a published launch image without a session", async () => {
   published.mockResolvedValue({ ...drop, status: "scheduled" });

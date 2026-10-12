@@ -218,13 +218,26 @@ test("live organizer creates, edits, publishes, and manages a launch", async ({
     const downloaded = page.waitForEvent("download");
     await page.getByRole("link", { name: "Download PNG" }).click();
     const download = await downloaded;
-    expect(download.suggestedFilename()).toBe(`nextin-${slug}.png`);
+    expect(download.suggestedFilename()).toBe(`nextin-${slug}-editorial.png`);
     const file = test.info().outputPath("share-card.png");
     await download.saveAs(file);
     const png = await readFile(file);
     expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
     expect(png.readUInt32BE(16)).toBe(1200);
     expect(png.readUInt32BE(20)).toBe(630);
+    for (const theme of ["minimal", "poster", "editorial"]) {
+      await page.getByLabel("Card theme").selectOption(theme);
+      await expect(
+        page
+          .getByRole("status")
+          .filter({
+            hasText: `1200 × 630 PNG · ${theme[0].toUpperCase() + theme.slice(1)}`,
+          }),
+      ).toBeVisible();
+      expect(
+        await preview.evaluate((img: HTMLImageElement) => img.naturalWidth),
+      ).toBe(1200);
+    }
     const og = await request.get(`/d/${slug}/opengraph-image`);
     expect(og.status()).toBe(200);
     expect(og.headers()["content-type"]).toBe("image/png");
