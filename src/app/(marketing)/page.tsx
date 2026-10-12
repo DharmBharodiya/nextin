@@ -109,7 +109,7 @@ export default function Home() {
           ))}
         </ol>
         <p className="process-note">
-          This is the planned launch experience. Queue joining and invitations
+          Verified queues now keep your place. Invitation offers and claims
           are not available yet.
         </p>
       </section>

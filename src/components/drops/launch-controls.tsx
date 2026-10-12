@@ -120,8 +120,8 @@ export function LaunchControls({
       )}
       {drop.status === "draft" && (
         <p className="field-help">
-          Publishing makes your launch page visible to everyone. Queue joining
-          arrives in Day 3.
+          Publishing makes your launch page visible to everyone. Visitors can
+          join with a verified email once the launch starts.
         </p>
       )}
     </section>

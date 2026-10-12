@@ -13,6 +13,7 @@ test("homepage is responsive, accessible, and honestly describes the planned pro
     "Everybody wants in. We keep it fair.",
   );
   await expect(page.getByText("Currently in development")).toBeVisible();
+  await expect(page.getByText(/Verified queues now keep your place/)).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,

@@ -19,8 +19,8 @@ export function RoutePlaceholder({
         </Heading>
         <Text variant="lead">{description}</Text>
         <Text>
-          This is a preview of a future route. Authentication, launch creation,
-          queue joining, and claims are not available yet.
+          This is a preview of a future route with no live data. Invitation
+          claims are not available yet.
         </Text>
         {dashboard && (
           <nav className="placeholder-nav" aria-label="Future app routes">

@@ -13,6 +13,7 @@ test("verified visitor joins once, keeps their place, and reconnects securely", 
   test.setTimeout(90000);
   const slug = `nextin-visitor-test-${randomUUID()}`;
   const database = connectDatabase();
+  const viewport = page.viewportSize()!;
   let owner = "";
   let dropId = "";
   let created = false;
@@ -69,6 +70,30 @@ test("verified visitor joins once, keeps their place, and reconnects securely", 
     await page.setViewportSize({ width: 320, height: 700 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath("waiting-room-narrow.png"), fullPage: true });
+    stage = "saved launch themes";
+    await page.setViewportSize(viewport);
+    for (const theme of ["editorial", "poster"] as const) {
+      await database`update public.drops set visual_theme = ${theme} where id = ${dropId} and owner_id = ${owner} and slug = ${slug}`;
+      await page.reload();
+      await expect(page.locator(`.public-launch--${theme}`)).toBeVisible();
+      await expect(page.getByTestId("queue-number")).toHaveText("#1");
+      expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath(`waiting-room-${theme}.png`), fullPage: true });
+    }
+    stage = "organizer pause and visitor polling";
+    const mutationHeaders = { origin: new URL(page.url()).origin };
+    expect((await page.request.post(`/api/drops/${dropId}/pause`, { headers: mutationHeaders })).status()).toBe(200);
+    await expect(page.getByRole("button", { name: "Refresh status" })).toBeEnabled();
+    await page.getByRole("button", { name: "Refresh status" }).click();
+    await expect(page.getByText("This launch is paused. Your existing queue number is retained.")).toBeVisible();
+    await expect(page.getByTestId("queue-number")).toHaveText("#1");
+    const pausedRetry = await page.request.post(`/api/queue/${slug}`, { headers: mutationHeaders, data: {} });
+    expect(pausedRetry.status()).toBe(200);
+    expect((await pausedRetry.json()).queue.entry.id).toBe(snapshot.queue.entry.id);
+    expect((await page.request.post(`/api/drops/${dropId}/publish`, { headers: mutationHeaders })).status()).toBe(200);
+    await page.getByRole("button", { name: "Refresh status" }).click();
+    await expect(page.getByText("This launch is paused. Your existing queue number is retained.")).toHaveCount(0);
     stage = "offline and reconnect";
     await context.setOffline(true);
     await expect(page.getByRole("status").filter({ hasText: "offline" })).toBeVisible();
