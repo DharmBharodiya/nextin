@@ -47,6 +47,8 @@ before(async () => {
       ownerId = result.data.user.id;
       await auth.auth.signOut({ scope: "local" });
     }
+    // Exercise the same Drizzle-installed parsers in hosted and disposable runs.
+    drizzle(client);
   } catch {
     throw new Error(
       "Database test setup failed; configuration and credentials omitted.",
@@ -78,11 +80,14 @@ test("owned drafts persist UTC instants, defaults, and update timestamps", async
     assert.equal(drop.owner_id, ownerId);
     assert.equal(drop.status, "draft");
     assert.equal(drop.visual_theme, "minimal");
-    assert.equal(drop.starts_at.toISOString(), "2030-01-01T03:30:00.000Z");
+    // Drizzle's migration adapter installs string parsers on the shared client.
+    // Live postgres-js clients return Date; both encode the same UTC instant.
+    assert.equal(new Date(drop.starts_at).toISOString(), "2030-01-01T03:30:00.000Z");
     await tx`update public.drops set updated_at = '2000-01-01', title = 'Updated test launch' where id = ${drop.id}`;
     const [updated] =
-      await tx`select updated_at from public.drops where id = ${drop.id}`;
-    assert.ok(updated.updated_at.getTime() >= drop.updated_at.getTime());
+      await tx`select updated_at, updated_at = transaction_timestamp() as is_transaction_time from public.drops where id = ${drop.id}`;
+    assert.equal(updated.is_transaction_time, true);
+    assert.ok(new Date(updated.updated_at).getTime() >= new Date(drop.updated_at).getTime());
   }));
 test("PostgreSQL enforces unique slugs and positive integer capacity", async () =>
   isolated(async (tx, drop) => {
