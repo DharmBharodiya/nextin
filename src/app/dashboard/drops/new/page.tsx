@@ -1,9 +1,36 @@
-import { RoutePlaceholder } from "@/components/route-placeholder";
+import { Suspense } from "react";
+import { requireOrganizer } from "@/lib/auth/identity";
+import { LaunchForm } from "@/components/drops/launch-form";
+import { Eyebrow, Heading, Text } from "@/components/ui/typography";
 export default function NewDropPage() {
   return (
-    <RoutePlaceholder
-      title="Make space for something new."
-      description="Launch setup will let you choose a name, a public URL, a start time, and an invitation limit."
-    />
+    <Suspense
+      fallback={
+        <main id="main-content" className="workspace container" role="status">
+          Loading launch builder…
+        </main>
+      }
+    >
+      <Builder />
+    </Suspense>
+  );
+}
+async function Builder() {
+  await requireOrganizer("/dashboard/drops/new");
+  return (
+    <main id="main-content" className="workspace container">
+      <div className="workspace-intro">
+        <Eyebrow>01 / A new beginning</Eyebrow>
+        <Heading as="h1">
+          Make space for
+          <br />
+          <em>something new.</em>
+        </Heading>
+        <Text variant="lead">
+          Start with the essentials. Publish when you’re ready.
+        </Text>
+      </div>
+      <LaunchForm />
+    </main>
   );
 }

@@ -1,111 +1,100 @@
 # Nextin architecture
 
-Status: Day 1 foundation. Product and engineering requirements live in `MASTER_SPEC.md` and `../AGENTS.md`. This document describes the intended implementation; it does not claim that authentication or admission operations exist today.
+Day 2 implements authentication, PostgreSQL-backed launch management, public pages, and branded PNGs. Day 1 marketing remains intact. Product scope and future admission invariants come from [MASTER_SPEC.md](MASTER_SPEC.md); workflow comes from [AGENTS.md](../AGENTS.md).
 
-## Current project
+## Stack and structure
 
-Next.js 16.4.0 App Router, React / React DOM 19.3.0, strict TypeScript 5.9.3, Tailwind CSS 4.3.3 with its existing Turbopack loader, and ESLint 9.39.5. Node 22.13.1 and npm 10.9.2 were verified locally. The lockfile records exact dependency versions. Preserve the existing Cache Components and Partial Prefetching configuration.
-
-Day 1 provides server-rendered marketing, reusable native button/link and typography primitives, explicit dark/light theme tokens, Nextin metadata, placeholder destinations, and automated checks. Radix will be introduced when a complex accessible widget needs it; Motion when an interaction requires it. Native controls and CSS hover/focus states suffice today.
-
-## File structure
+Next.js 16.4.0 App Router, React 19.3.0, strict TypeScript 5.9.3, Tailwind 4.3.3 with the existing Turbopack loader, and ESLint 9.39.5. Preserve Cache Components and Partial Prefetching. Exact dependencies are in the lockfile. Use a modular monolith; no Redis or extra infrastructure.
 
 ```text
-src/
-  app/
-    layout.tsx                 # Fonts, metadata, skip link, shared shell
-    globals.css                # Tokens, explicit themes, responsive styles
-    page.tsx                   # Dark marketing homepage
-    login/page.tsx             # Sign-in placeholder
-    dashboard/                # Light organizer placeholders
-      drops/new/
-      drops/[id]/
-      drops/[id]/share/
-    d/[slug]/                 # Public launch and status placeholders
-      status/
-    not-found.tsx             # Return path for unknown routes
-  components/
-    site-shell.tsx
-    route-placeholder.tsx
-    ui/button.tsx
-    ui/typography.tsx
-tests/
-  unit/                       # Vitest + React Testing Library
-  e2e/                        # Playwright desktop/mobile + axe
+src/app/
+  layout.tsx                     # Existing fonts, metadata, skip link
+  globals.css                    # Tokens and editorial responsive styles
+  (marketing)/                   # Unchanged homepage and marketing shell
+  (auth)/                        # Login/signup and server actions
+  auth/callback/                 # Default-template PKCE exchange
+  dashboard/                     # Protected light workspace and loading/errors
+    drops/new/                   # Draft builder
+    drops/[id]/                  # Edit and publish/pause/resume/end
+    drops/[id]/share/            # Owner-only share studio
+  d/[slug]/                      # Published launch page
+    opengraph-image/             # Explicit public PNG Route Handler
+    status/                      # Honest Day 3 placeholder
+  api/drops/                     # List/create, owner read/edit/state/share routes
+src/components/{auth,drops,ui}/  # Accessible native editorial controls
+src/lib/auth/                    # Supabase clients, identity, config/redirects
+src/lib/                         # Launch validation, dates/countdown, DB options
+src/server/{db,drops,share}/      # Server-only database, domain, image rendering
+src/proxy.ts                     # Refresh and cookie forwarding
+assets/fonts/                    # Licensed static PNG fonts
+drizzle/                         # Reviewed SQL, snapshots, journal
+scripts/                         # Sanitized connectivity/migration checks
+tests/{unit,integration,e2e}/
 .github/workflows/ci.yml
 ```
 
-Add modules only when implementing their feature:
+Geist Sans, Instrument Serif, and Geist Mono remain the approved typefaces. Marketing is dark; auth/dashboard are warm light. Public pages and images use the same monochrome palette, whitespace, thin dividers, and restrained controls. No homepage redesign or fabricated metrics.
 
-```text
-src/lib/auth/                 # Supabase browser/server clients, verified user
-src/server/db/                # Server-only Drizzle client and schema
-src/server/drops/             # Organizer validation and ownership
-src/server/admission/         # Queue, allocation, expiration, claims
-src/server/share/             # ImageResponse templates and font loading
-src/app/api/                  # Thin authenticated Route Handlers
-drizzle/                      # Reviewed, version-controlled SQL migrations
-tests/integration/            # Real PostgreSQL correctness/concurrency tests
-tests/load/                   # k6 workloads and measured reports
-```
+## Identity and sessions
 
-## Backend boundaries
+`@supabase/ssr` creates a fresh cookie-backed client per request. Proxy refreshes tokens and forwards updated cookies while preserving SDK private-cache headers. Auth responses never enter shared caches. Server Components await `connection()` before initializing a request-specific client under Cache Components.
 
-Use a modular monolith deployed to Vercel. Next.js Server Components read authorized data; Route Handlers validate mutations, resolve identity, and call server-only domain functions. Supabase supplies Auth, PostgreSQL, and Storage. Drizzle manages schema and migrations. Supabase Cron will expire offers using the same transactional rules as user requests. No Redis, WebSockets, payment provider, or separate queue service is needed for v0.1.
+Sensitive domain functions independently call server `auth.getUser()` and require a confirmed, nonanonymous user. `getSession()` and client identifiers do not authorize anything. Dashboard layout guards protect navigation; domain guards protect data. Cookie writes in actions/callbacks must succeed; read-only components rely on Proxy persistence. Logout clears the current browser session.
 
-Sensitive modules must import `server-only`. Never send database credentials, service-role keys, or participant email addresses to the client. Use Supabase's verified server identity, enforce ownership on every organizer operation, and enforce visitor identity on queue status and claims. Route visibility is not authorization. Apply RLS to client-accessible tables; an elevated server connection requires explicit authorization in each domain entry point. Auth/session/claim responses must not enter shared caches. Any caching of public launch information must exclude personal state and invalidate on publish/pause/close.
+Signup supports the default Supabase confirmation template using a canonical `/auth/callback` PKCE redirect. The callback exchanges the code, verifies the user, and permits only safe dashboard destinations. Missing, expired, replayed, or unverifiable codes cannot grant access. Cross-browser confirmation requires normal password sign-in afterward. No custom token-hash template or service-role credential is assumed.
 
-## Proposed API contract (not implemented)
+`APP_URL` is validated as HTTPS in hosting or HTTP on local loopback. Request-supplied hosts are never canonical origins; mutation Origin must match exactly. Public keys are validated and privileged keys rejected. See [Supabase setup](SUPABASE_SETUP.md).
 
-| Method     | Route                             | Authorization and purpose                                              |
-| ---------- | --------------------------------- | ---------------------------------------------------------------------- |
-| GET        | `/auth/callback`                  | Validate the Supabase callback; allow only approved internal redirects |
-| GET, POST  | `/api/drops`                      | Verified organizer; list own launches or create a draft                |
-| GET, PATCH | `/api/drops/[id]`                 | Owner only; read/update launch configuration                           |
-| POST       | `/api/drops/[id]/publish`         | Owner only; validate draft before publication                          |
-| POST       | `/api/drops/[id]/pause`           | Owner only; stop new admission                                         |
-| POST       | `/api/drops/[id]/close`           | Owner only; close launch                                               |
-| GET        | `/api/drops/[id]/stats`           | Owner only; authoritative database counts                              |
-| GET        | `/api/public/drops/[slug]`        | Published public launch information only                               |
-| POST       | `/api/public/drops/[slug]/join`   | Verified visitor; idempotent queue join                                |
-| GET        | `/api/public/drops/[slug]/status` | Verified visitor; their entry/offer/claim only                         |
-| POST       | `/api/offers/[id]/claim`          | Verified offer recipient; transactional, idempotent claim              |
-| GET        | `/api/drops/[id]/share`           | Owner only; downloadable 1200 × 630 PNG                                |
+## PostgreSQL boundaries
 
-Public launch OG images use `/d/[slug]/opengraph-image.tsx` and contain publishable, stable launch details. Allocation and expiration are internal domain operations, not anonymous HTTP endpoints. Final payload/error schemas will be specified with each feature before implementing these routes. Mutations must validate input and same-origin requests, and must derive the acting user from the session rather than request fields. Authentication failures return 401, unauthorized access 403 or a consistent concealment 404, validation errors 400, and conflicting state transitions 409.
+`drops` stores UUID id/owner, unique slug, title/description, positive integer capacity, timezone-aware start, five-state status, three themes, and timestamps. Owner references existing Supabase `auth.users(id)`. An owner/creation index supports the dashboard; a database trigger maintains `updated_at`. Strict input validation rejects extra fields and identity/status injection. Creation derives verified owner and draft status server-side.
 
-## Database and transactional correctness
+Owner RLS restricts authenticated reads. Anonymous table access and direct client write grants are revoked, so mutations must traverse verified server routes and domain rules. A privileged database connection bypasses RLS; every organizer query therefore also binds the verified owner id. Public queries select only published title/description/slug/capacity/start/status/theme and omit owner/id/email.
 
-Core tables: `drops`, `queue_entries`, `admission_offers`, `claims`, with the fields defined in the master spec. Add foreign keys, positive-capacity and valid-status checks, unique slugs, and indexes for owner lookups, FIFO waiting entries, active offers, and expiration scans.
+Runtime uses lazy Drizzle/Postgres clients with prepared statements disabled for pooler compatibility and a small connection pool. Remote TLS always verifies certificates and hostnames. Optional CA comes from ignored `DATABASE_SSL_CA_PATH` locally or server-only PEM `DATABASE_SSL_CA` on a host. Migration tooling uses a direct/session connection and prefers `MIGRATION_DATABASE_URL` over `DATABASE_URL`. `db:status` checks applied hashes and pending count; Git preserves SQL LF line endings. Never edit applied SQL. See [migration review](MIGRATIONS.md).
 
-- `UNIQUE(drop_id, visitor_id)` prevents duplicate queue entries.
-- `UNIQUE(drop_id, entry_number)` preserves assigned positions.
-- Unique claim `offer_id`, `entry_id`, and `reference_code` prevent duplicate entitlements.
-- A partial unique index prevents multiple active offers for the same entry.
-- Composite foreign keys must prevent offers/claims from referencing entries from a different drop.
+## Implemented HTTP contract
 
-All capacity-affecting operations acquire the same drop-row lock (`SELECT ... FOR UPDATE`) first and use a consistent lock order. Under that lock, check the server's current time, expire stale offers, and compute authoritative active offers plus confirmed claims. Allocate only remaining capacity, in `entry_number` order. Cron cleanup is an efficiency mechanism; correctness never depends on it running on time.
+| Method     | Route                       | Authorization and result                           |
+| ---------- | --------------------------- | -------------------------------------------------- |
+| GET        | `/auth/callback`            | PKCE exchange; dashboard redirect or sign-in error |
+| GET        | `/api/drops`                | Verified organizer; own `{drops}`                  |
+| POST       | `/api/drops`                | Verified organizer; owned draft, 201 `{drop}`      |
+| GET, PATCH | `/api/drops/[id]`           | Verified owner; read/update `{drop}`               |
+| POST       | `/api/drops/[id]/publish`   | Verified owner; publish/resume                     |
+| POST       | `/api/drops/[id]/pause`     | Verified owner; pause                              |
+| POST       | `/api/drops/[id]/close`     | Verified owner; end                                |
+| GET        | `/api/drops/[id]/share`     | Verified owner; private PNG preview/download       |
+| GET        | `/d/[slug]/opengraph-image` | Published projection; public PNG or 404            |
 
-Queue joins lock the drop, return an existing entry on retry, then assign/increment `next_entry_number` and insert in a single transaction. Lock serialization defines committed admission order; browser timestamps never define fairness. Rolled-back joins do not leave partial entries.
+Create/PATCH JSON is `{title, description, slug, capacity, startsAt, visualTheme}`. Capacity is an integer; start is ISO with an explicit offset. The browser converts local datetime to UTC. DTOs never include owner/email. Errors are `{error, fieldErrors?}`: 400 invalid input, 401 missing identity, 403 wrong/missing Origin, 404 absent/other-owner launch, 409 occupied slug/forbidden transition, 503 unavailable dependency. Private responses use no-store/Vary Cookie and omit provider details.
 
-Claims lock the drop before the offer/entry, verify the visitor and unexpired offer against database time at the guarded transition, insert a claim, and update the offer and entry atomically. A claim retry returns the existing authorized claim. An expired offer cannot confirm, even if expiration cleanup has not run. Capacity changes, pauses, and closes use the same lock and explicit transition rules; never reduce capacity below occupied spots. Multirow correctness requires transactions, not only check constraints.
+Edits and state transitions lock the owned row inside a transaction. Published slugs remain stable; ended launches cannot edit/resume. Publication chooses scheduled/live from database time. Scheduled display becomes live at its start without cron or admission allocation. Repeating publish/pause/close in the resulting state is idempotent. No deletion UI or statistics endpoint is implemented.
 
-The implementation must test conflicting joins, final-slot claims, claim-versus-expiration races, retries, rollback, and authorization using a real isolated PostgreSQL database. Unit mocks cannot establish these invariants.
+## Public pages and share images
 
-## Design and accessibility
+`/d/[slug]` reads a published-only projection. Drafts remain concealed through this route even from their organizer. Pages show title/description, UTC date, planned capacity, theme, and a countdown initialized from a decoded database epoch snapshot. Paused/ended messages replace the countdown. Queue joining is explicitly unavailable until Day 3; capacity never implies allocated or remaining invitations.
 
-Geist Sans for interface text, Instrument Serif for editorial emphasis, Geist Mono for technical labels. Fonts use `next/font`, self-hosted in the generated app. CSS variables provide semantic colors, spacing, width, radius, and interaction duration. Marketing stays `#0D0D0E`; app previews use `#FAFAF9`. Explicit `data-theme` scopes take precedence over OS preferences.
+The owner studio privately previews drafts and downloads real 1200 × 630 PNGs. Minimal uses Geist with serif brand emphasis; Editorial uses Instrument Serif for the title; Poster uses the approved dark palette. Private `theme=minimal|editorial|poster` selects a preview/download without mutating saved configuration; invalid values return 400. `download=1` adds a slug/theme attachment filename. Preview loading/error/retry and clipboard/manual-copy states are present. Draft public-link copy is disabled.
 
-Use server rendering by default and client components only for stateful interaction. Preserve semantic headings, native links/buttons, visible keyboard focus, a skip link, reduced-motion preferences, and readable contrast. No fabricated metrics, testimonials, or interactive admissions appear in Day 1.
+Public images use the saved launch theme and return 404 for drafts/missing slugs. Metadata explicitly sets canonical, Open Graph, and Twitter large-image URLs from `APP_URL`. A normal image Route Handler avoids inheriting dynamic image-file metadata into the future status placeholder. Rendering uses [Next.js ImageResponse](https://nextjs.org/docs/app/api-reference/functions/image-response), bundled static fonts/licenses, and stable launch facts. Production traces include font assets. No external image service, bucket, stored PNG, or live queue values are needed.
 
-## Validation and delivery
+## Tests and delivery
 
-`npm run lint`, `npm run typecheck` (Next route type generation + TypeScript), `npm test`, `npm run build`, then `npm run test:e2e`. CI runs the same sequence on pushes to feature/fix/chore branches and PRs to main, and uploads browser reports. Playwright checks desktop and mobile Chromium, 320px overflow, route navigation, keyboard access, and axe accessibility. Screenshots are generated for visual review. This is a layout/accessibility foundation, not a performance benchmark or full browser compatibility certification.
+Lint, types, Vitest/RTL, real PostgreSQL integration, production build, and Playwright run before completion. PNG tests inspect real signature/dimensions and render normal/long/unbroken titles in all themes. Database assertions cover constraints, owner RLS, direct-write denial, defaults/UTC, and update trigger, rolling back rows.
 
-Next: Supabase Auth, server-side authorization, database schema and Drizzle migrations. The current public dashboard placeholders contain no sensitive data; replace them with authenticated routes before adding real organizer data.
+Browser coverage includes protected access, confirmed-account session/logout, create/edit/publish/pause/resume/end, duplicate slugs, draft concealment, copied links, previews/downloads, crawler metadata, accessibility, and desktop/mobile/320px layouts. Playwright owns production port 3100 with matching canonical origin. Credential-bearing traces/videos are disabled and organizer screenshot emails masked. Test launches are removed only by their scoped identity/slug.
 
-## External setup for later days
+CI uses disposable PostgreSQL 17 and a minimal Auth-schema fixture, applies real migrations, and checks hashes, constraints/RLS, and public-page/PNG rendering without hosted secrets. Live organizer tests skip without explicit credentials; fixtures do not claim provider authentication coverage. A real confirmation-email click still needs mailbox participation. Chromium tests are not full cross-browser certification or a performance benchmark.
 
-Day 1 needs no application secrets. Before authentication/database implementation, provision a Supabase project and provide its actual URL, publishable key (or legacy anon key), and server-only PostgreSQL connection URL through local/Vercel environment configuration. Configure Auth Site URL and redirect allowlists for localhost and the real deployment hostname. Select a migration-capable database connection and a runtime connection compatible with Vercel's connection pooling. Never invent project IDs, keys, passwords, or production URLs.
+## Day 3, not implemented
 
-Vercel deployment, Supabase Cron/Storage setup, SMTP settings if needed, and GitHub branch-protection rules require the corresponding account access/configuration. Set secrets in the provider interfaces, not source control. PostgreSQL integration CI will need a disposable database when backend tests are introduced. Deployment is outside Day 1.
+Add queue entries, per-drop sequence, offers, and claims in new migrations. Domain code belongs in `src/server/admission/`; proposed endpoints cover verified visitor join/status, verified recipient claim, and owner statistics. Supabase Cron can expire offers through the same domain transaction rules. Introduce Storage only when needed.
+
+Join assigns durable FIFO position transactionally and enforces one verified visitor per drop. Serialize competing capacity operations on the drop row. Active offers plus confirmed claims must never exceed capacity; expired offers cannot be claimed. Enforce unique entry/offer claims and idempotent retries in PostgreSQL, then test conflicting real transactions. Capacity edits must account for occupied inventory once those entities exist. Statistics must be authoritative. Measure before optimizing; no benchmark is fabricated.
+
+Preserve the planned database constraints: `UNIQUE(drop_id, visitor_id)`, `UNIQUE(drop_id, entry_number)`, unique claim offer/entry/reference, and a partial unique index for one active offer per entry. Composite foreign keys must keep offers/claims and their entries in the same drop. Join increments the per-drop sequence under its row lock; committed server admission order defines FIFO, never browser time. Claims lock drop before offer/entry, verify recipient and database expiry time, insert the claim, and update offer/entry atomically. Retries return the existing authorized result. Lazy expiration under the same lock guarantees correctness even when Cron is late. Test joins, final-slot claims, claim/expiration conflicts, retries, rollback, and authorization in real PostgreSQL.
+
+## Hosting
+
+Local Auth, session-pooler TLS, and migrations are verified. Hosting requires actual Vercel values, HTTPS `APP_URL`, PEM CA, and matching Supabase Site URL/callback allowlist. Verify SMTP/delivery limits before public signup. No production hostname or credentials are invented; Day 2 does not claim a deployed seven-day release. Keep secrets out of Git and merge only reviewed, passing feature branches.
