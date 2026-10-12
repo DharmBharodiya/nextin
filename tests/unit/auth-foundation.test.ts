@@ -24,7 +24,7 @@ vi.mock("next/navigation", () => ({ redirect }));
 import { getAuthConfig } from "@/lib/auth/config";
 import { safeReturnPath } from "@/lib/auth/redirects";
 import { getAppOrigin } from "@/server/config";
-import { getVerifiedOrganizer, requireOrganizer } from "@/lib/auth/identity";
+import { getVerifiedOrganizer, requireOrganizer, getVerifiedVisitor, requireVisitor } from "@/lib/auth/identity";
 import { GET } from "@/app/auth/callback/route";
 
 const verifiedUser = {
@@ -82,6 +82,12 @@ describe("authentication configuration and redirects", () => {
       "/dashboard/drops/new?from=login",
     );
   });
+  it("permits only valid public launch and waiting-room return paths", () => {
+    expect(safeReturnPath("/d/first-launch/status")).toBe("/d/first-launch/status");
+    expect(safeReturnPath("/d/first-launch")).toBe("/d/first-launch");
+    for (const path of ["/d/Bad-Slug/status", "/d/slug/private", "/d/slug/status/extra", `/d/${"a".repeat(81)}`, "/d/%2e%2e/login", "/d/slug/%5cattacker"])
+      expect(safeReturnPath(path)).toBe("/dashboard");
+  });
 });
 
 describe("verified organizer access", () => {
@@ -110,7 +116,26 @@ describe("verified organizer access", () => {
   });
 });
 
+describe("verified visitor access", () => {
+  it("derives visitor identity from a verified Auth lookup without exposing email", async () => {
+    expect(await getVerifiedVisitor()).toEqual({ id: verifiedUser.id });
+    expect(getUser).toHaveBeenCalledOnce();
+  });
+  it.each([null, { ...verifiedUser, email_confirmed_at: null }, { ...verifiedUser, is_anonymous: true }])("rejects missing, unconfirmed, or anonymous visitors", async (user) => {
+    getUser.mockResolvedValue({ data: { user }, error: null });
+    expect(await getVerifiedVisitor()).toBeNull();
+    await expect(requireVisitor("/d/first-launch/status")).rejects.toThrow("Redirect:/login?next=%2Fd%2Ffirst-launch%2Fstatus");
+  });
+});
+
 describe("default confirmation PKCE callback", () => {
+  it("returns a confirmed visitor to the intended waiting room", async () => {
+    const response = await GET(new NextRequest("http://localhost:3000/auth/callback?code=fixture&next=/d/first-launch/status"));
+    expect(response.headers.get("location")).toBe("http://localhost:3000/d/first-launch/status");
+    exchangeCodeForSession.mockResolvedValue({ error: { message: "expired" } });
+    const failed = await GET(new NextRequest("http://localhost:3000/auth/callback?code=expired&next=/d/first-launch/status"));
+    expect(new URL(failed.headers.get("location")!).searchParams.get("next")).toBe("/d/first-launch/status");
+  });
   it("exchanges the code before verifying identity and redirects to the canonical origin", async () => {
     const response = await GET(
       new NextRequest(

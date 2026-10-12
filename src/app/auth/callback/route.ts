@@ -7,9 +7,12 @@ import { getAppOrigin } from "@/server/config";
 export async function GET(request: NextRequest) {
   const origin = getAppOrigin();
   const code = request.nextUrl.searchParams.get("code");
+  const returnTo = safeReturnPath(request.nextUrl.searchParams.get("next"));
+  const failureURL = new URL("/login?message=confirmation-error", origin);
+  if (returnTo !== "/dashboard") failureURL.searchParams.set("next", returnTo);
   const failure = () =>
     NextResponse.redirect(
-      new URL("/login?message=confirmation-error", origin),
+      failureURL,
       {
         headers: {
           "Cache-Control": "private, no-store",
@@ -27,7 +30,7 @@ export async function GET(request: NextRequest) {
     return failure();
   }
   return NextResponse.redirect(
-    new URL(safeReturnPath(request.nextUrl.searchParams.get("next")), origin),
+    new URL(returnTo, origin),
     {
       headers: {
         "Cache-Control": "private, no-store",

@@ -91,6 +91,11 @@ it("verifies sign-in identity before redirecting", async () => {
   ).rejects.toThrow("Redirect:/dashboard");
   expect(auth.getUser).toHaveBeenCalledOnce();
 });
+it("retains the visitor destination through signup and verified sign-in", async () => {
+  await authenticate("signup", "/d/first-launch/status", {}, credentials());
+  expect(auth.signUp.mock.calls[0][0].options.emailRedirectTo).toBe("http://localhost:3000/auth/callback?next=%2Fd%2Ffirst-launch%2Fstatus");
+  await expect(authenticate("signin", "/d/first-launch/status", {}, credentials())).rejects.toThrow("Redirect:/d/first-launch/status");
+});
 it("rejects an unverified account even after a password token is issued", async () => {
   auth.getUser.mockResolvedValue({
     data: { user: { email: "maker@example.test", email_confirmed_at: null } },

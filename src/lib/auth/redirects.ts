@@ -7,10 +7,17 @@ export function safeReturnPath(value: unknown): string {
     return "/dashboard";
   try {
     const url = new URL(value, "https://nextin.invalid");
+    const visitorPath = /^\/d\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/status)?$/.exec(
+      url.pathname,
+    );
+    const allowed =
+      url.pathname === "/dashboard" ||
+      url.pathname.startsWith("/dashboard/") ||
+      (visitorPath !== null && visitorPath[1].length <= 80);
     if (
       !value.startsWith("/") ||
       url.origin !== "https://nextin.invalid" ||
-      !(url.pathname === "/dashboard" || url.pathname.startsWith("/dashboard/"))
+      !allowed
     )
       return "/dashboard";
     return `${url.pathname}${url.search}`;

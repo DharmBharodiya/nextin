@@ -17,6 +17,7 @@ export async function AuthPage({
   const organizer = await getVerifiedOrganizer();
   if (organizer) redirect(returnTo);
   const signup = mode === "signup";
+  const visitor = returnTo.startsWith("/d/");
   const confirmationError = params.message === "confirmation-error";
   return (
     <main id="main-content" className="auth-main container">
@@ -38,9 +39,11 @@ export async function AuthPage({
           )}
         </Heading>
         <Text>
-          {signup
-            ? "Create an account to give your next beta a home."
-            : "Sign in to create and manage your launches."}
+          {visitor
+            ? "Verify your email to join this launch. Your place stays with your account."
+            : signup
+              ? "Create an account to give your next beta a home."
+              : "Sign in to create and manage your launches."}
         </Text>
       </div>
       <div className="auth-panel">

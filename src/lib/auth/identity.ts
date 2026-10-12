@@ -31,3 +31,17 @@ export async function requireOrganizer(returnTo = "/dashboard") {
     redirect(`/login?next=${encodeURIComponent(safeReturnPath(returnTo))}`);
   return organizer;
 }
+
+// Visitors and organizers use the same confirmed Supabase identity, not separate accounts.
+// Keep the visitor projection minimal; never expose their email to queue callers.
+export const getVerifiedVisitor = cache(async () => {
+  const identity = await getVerifiedOrganizer();
+  return identity ? { id: identity.id } : null;
+});
+
+export async function requireVisitor(returnTo: string) {
+  const visitor = await getVerifiedVisitor();
+  if (!visitor)
+    redirect(`/login?next=${encodeURIComponent(safeReturnPath(returnTo))}`);
+  return visitor;
+}
