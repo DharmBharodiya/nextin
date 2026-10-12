@@ -128,16 +128,18 @@ test("RLS rejects another organizer and anonymous access, including drafts", asy
       (await tx`select id from public.drops where id = ${drop.id}`).length,
       1,
     );
+    await assert.rejects(
+      tx.savepoint((sp) => sp`update public.drops set status = 'live' where id = ${drop.id}`),
+      { code: "42501" },
+    );
     await tx`select set_config('request.jwt.claim.sub', ${randomUUID()}, true)`;
     assert.equal(
       (await tx`select id from public.drops where id = ${drop.id}`).length,
       0,
     );
-    assert.equal(
-      (
-        await tx`update public.drops set title = 'Unauthorized' where id = ${drop.id} returning id`
-      ).length,
-      0,
+    await assert.rejects(
+      tx.savepoint((sp) => sp`update public.drops set title = 'Unauthorized' where id = ${drop.id} returning id`),
+      { code: "42501" },
     );
     await assert.rejects(
       tx.savepoint(
