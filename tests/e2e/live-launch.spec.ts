@@ -1,5 +1,6 @@
 ﻿import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { connectDatabase } from "../../scripts/database.mjs";
 import AxeBuilder from "@axe-core/playwright";
 import { safeTestDiagnostic } from "../helpers/diagnostics";
@@ -104,6 +105,12 @@ test("live organizer creates, edits, publishes, and manages a launch", async ({
     const { drop } = await response.json();
     stage = "draft privacy";
     expect((await request.get(`/api/drops/${drop.id}`)).status()).toBe(401);
+    expect((await request.get(`/api/drops/${drop.id}/share`)).status()).toBe(
+      401,
+    );
+    expect((await request.get(`/d/${slug}/opengraph-image`)).status()).toBe(
+      404,
+    );
     await publicPage.goto(`http://localhost:3100/d/${slug}`);
     await expect(publicPage.getByRole("heading", { level: 1 })).toHaveText(
       "Nothing here. Yet.",
@@ -182,6 +189,62 @@ test("live organizer creates, edits, publishes, and manages a launch", async ({
     const publicHTML = await publicPage.content();
     expect(publicHTML).not.toContain(process.env.E2E_TEST_EMAIL!);
     expect(publicHTML).not.toContain("owner_id");
+    stage = "share studio";
+    await page.getByRole("link", { name: "Share-card studio" }).click();
+    const preview = page.getByRole("img", {
+      name: "Share card for Nextin E2E editorial launch",
+    });
+    await expect(preview).toBeVisible();
+    await expect(
+      page.getByRole("status").filter({ hasText: "1200" }),
+    ).toBeVisible();
+    expect(
+      await preview.evaluate((img: HTMLImageElement) => img.naturalWidth),
+    ).toBe(1200);
+    expect(
+      (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
+    ).toEqual([]);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: test.info().outputPath("share-studio.png"),
+      fullPage: true,
+      mask: [page.locator(".organizer-email")],
+      maskColor: "#FAFAF9",
+    });
+    const downloaded = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download PNG" }).click();
+    const download = await downloaded;
+    expect(download.suggestedFilename()).toBe(`nextin-${slug}.png`);
+    const file = test.info().outputPath("share-card.png");
+    await download.saveAs(file);
+    const png = await readFile(file);
+    expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+    expect(png.readUInt32BE(16)).toBe(1200);
+    expect(png.readUInt32BE(20)).toBe(630);
+    const og = await request.get(`/d/${slug}/opengraph-image`);
+    expect(og.status()).toBe(200);
+    expect(og.headers()["content-type"]).toBe("image/png");
+    await expect(
+      publicPage.locator('meta[property="og:title"]'),
+    ).toHaveAttribute("content", "Nextin E2E editorial launch");
+    await expect(
+      publicPage.locator('meta[property="og:image"]').first(),
+    ).toHaveAttribute(
+      "content",
+      new RegExp(`http://localhost:3100/d/${slug}/opengraph-image`),
+    );
+    await expect(
+      publicPage.locator('meta[name="twitter:card"]'),
+    ).toHaveAttribute("content", "summary_large_image");
+    await page.getByRole("button", { name: "Copy public link" }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      `http://localhost:3100/d/${slug}`,
+    );
+    await page.getByRole("link", { name: "Back to launch" }).click();
     stage = "pause/resume/end";
     await page.getByRole("button", { name: "Pause launch" }).click();
     await expect(

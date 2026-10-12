@@ -934,3 +934,18 @@ button {
     gap: 40px;
   }
 }
+:root .share-studio {
+  display: grid;
+  gap: 20px;
+}
+.share-preview {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: #fafaf9;
+  aspect-ratio: 1200 / 630;
+}
+.share-preview img {
+  width: 100%;
+  height: auto;
+  display: block;
+}

@@ -11,12 +11,34 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const drop = await getPublicDrop((await params).slug);
   if (!drop) notFound();
+  const url = new URL(`/d/${drop.slug}`, getAppOrigin()).toString();
+  const image = {
+    url: `${url}/opengraph-image`,
+    width: 1200,
+    height: 630,
+    alt: drop.title,
+  };
   return {
+    metadataBase: new URL(getAppOrigin()),
     title: drop.title,
     description: drop.description || "A limited-access launch on Nextin.",
     robots: { index: true, follow: true },
     alternates: {
-      canonical: new URL(`/d/${drop.slug}`, getAppOrigin()).toString(),
+      canonical: url,
+    },
+    openGraph: {
+      type: "website",
+      siteName: "Nextin",
+      title: drop.title,
+      description: drop.description || "A limited-access launch on Nextin.",
+      url,
+      images: [image],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: drop.title,
+      description: drop.description || "A limited-access launch on Nextin.",
+      images: [image],
     },
   };
 }
