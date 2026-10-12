@@ -70,3 +70,15 @@ with one distinct-visitor CI-only case skipped. Browser checks exercise actual
 published counts, unauthenticated join/status rejection, injected identity-query
 rejection, and draft-stat concealment, alongside the existing public page and PNG.
 All public browser fixture launches were cleaned up.
+
+## Waiting-room checkpoint validation
+
+The public placeholder is replaced by the real verified visitor waiting room.
+All 97 unit tests passed, including joining, failed-update retry, offline recovery,
+expired-session privacy, closed launches, and malformed snapshot rejection.
+Production build and 12 relevant desktop/mobile browser tests passed, including
+actual confirmed-account sign-in/return, a real join, six concurrent authenticated
+retries, refresh persistence, offline/reconnect, expired cookies, public queue API,
+and homepage/protected-route regressions. Scoped launches/entries were cleaned up.
+Desktop and 320px screenshots were visually reviewed; axe found no waiting-room
+violations. `DESIGN_SYSTEM.md` records existing approved rules without redesign.

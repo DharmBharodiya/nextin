@@ -23,3 +23,22 @@ export type QueueSnapshot = {
   entry: VisitorQueueEntry | null;
   waitingAhead: number | null;
 };
+
+export const queueSnapshotSchema: z.ZodType<QueueSnapshot> = z.object({
+  drop: z.object({
+    slug: queueSlugSchema,
+    title: z.string().min(1).max(120),
+    capacity: z.number().int().positive(),
+    startsAt: z.iso.datetime(),
+    status: z.enum(["scheduled", "live", "paused", "ended"]),
+    visualTheme: z.enum(["minimal", "editorial", "poster"]),
+  }),
+  canJoin: z.boolean(),
+  entry: z.object({
+    id: z.uuid(),
+    entryNumber: z.number().int().positive(),
+    status: z.literal("waiting"),
+    joinedAt: z.iso.datetime(),
+  }).nullable(),
+  waitingAhead: z.number().int().nonnegative().nullable(),
+}).refine(value => (value.entry === null) === (value.waitingAhead === null));

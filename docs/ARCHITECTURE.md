@@ -19,9 +19,9 @@ src/app/
     drops/[id]/share/            # Owner-only share studio
   d/[slug]/                      # Published launch page
     opengraph-image/             # Explicit public PNG Route Handler
-    status/                      # Honest Day 3 placeholder
+    status/                      # Verified visitor waiting room
   api/drops/                     # List/create, owner read/edit/state/share routes
-src/components/{auth,drops,ui}/  # Accessible native editorial controls
+src/components/{auth,drops,queue,ui}/ # Accessible native editorial controls
 src/lib/auth/                    # Supabase clients, identity, config/redirects
 src/lib/                         # Launch validation, dates/countdown, DB options
 src/server/{db,drops,share}/      # Server-only database, domain, image rendering
@@ -89,7 +89,19 @@ Edits and state transitions lock the owned row inside a transaction. Published s
 
 ## Public pages and share images
 
-`/d/[slug]` reads a published-only projection. Drafts remain concealed through this route even from their organizer. Pages show title/description, UTC date, planned capacity, theme, and a countdown initialized from a decoded database epoch snapshot. Paused/ended messages replace the countdown. Queue joining is explicitly unavailable until Day 3; capacity never implies allocated or remaining invitations.
+`/d/[slug]` reads a published-only projection. Drafts remain concealed through this route even from their organizer. Pages show title/description, UTC date, planned capacity, theme, and a countdown initialized from a decoded database epoch snapshot. Paused/ended messages replace the countdown. The waiting-room link preserves the launch through verified sign-in; capacity never implies allocated or remaining invitations.
+
+`/d/[slug]/status` conceals missing/draft launches before requiring verified visitor
+authentication. The protected server component reads the caller's real snapshot.
+The client validates snapshots, shows the immutable assigned number, actual waiting
+ahead and joined time, and submits only `{}` to join. It checks immediately, on
+focus/reconnection, and every 10 seconds while visible, with a shared in-flight
+guard and an eight-second abort timeout. Failed/offline updates retain explicitly
+labeled last-known data. 401 hides private entry data and offers safe sign-in;
+404 hides the entry and reports an unavailable launch. Loading/error boundaries
+and manual retry are present. No wait estimates, progress percentages, offers,
+claims, or invitation allocation are shown. Light/dark saved themes and the existing
+typefaces/tokens are preserved; no homepage design changes.
 
 The owner studio privately previews drafts and downloads real 1200 × 630 PNGs. Minimal uses Geist with serif brand emphasis; Editorial uses Instrument Serif for the title; Poster uses the approved dark palette. Private `theme=minimal|editorial|poster` selects a preview/download without mutating saved configuration; invalid values return 400. `download=1` adds a slug/theme attachment filename. Preview loading/error/retry and clipboard/manual-copy states are present. Draft public-link copy is disabled.
 

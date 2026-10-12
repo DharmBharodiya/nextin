@@ -75,8 +75,12 @@ test("published launch and social PNG are public while its draft stays private",
     })).status()).toBe(401);
     expect((await request.get(`/api/queue/${slug}?visitorId=someone-else`)).status()).toBe(400);
     await expect(
-      page.getByRole("button", { name: /Queue joining/ }),
-    ).toBeDisabled();
+      page.getByRole("link", { name: "Enter waiting room" }),
+    ).toHaveAttribute("href", `/d/${slug}/status`);
+    await page.getByRole("link", { name: "Enter waiting room" }).click();
+    await expect(page).toHaveURL(/\/login\?next=/);
+    expect(new URL(page.url()).searchParams.get("next")).toBe(`/d/${slug}/status`);
+    await page.goto(`/d/${slug}`);
     expect(
       (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
     ).toEqual([]);
