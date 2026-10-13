@@ -1,6 +1,6 @@
 # Nextin architecture
 
-Day 2 implements authentication, PostgreSQL-backed launch management, public pages, and branded PNGs. Day 1 marketing remains intact. Product scope and future admission invariants come from [MASTER_SPEC.md](MASTER_SPEC.md); workflow comes from [AGENTS.md](../AGENTS.md).
+Days 2 and 3 implement authentication, PostgreSQL-backed launch management, public pages, branded PNGs, verified visitor identity, and the transactional FIFO queue. The Day 1 marketing design remains intact; availability copy reflects implemented features. Product scope and future admission invariants come from [MASTER_SPEC.md](MASTER_SPEC.md); workflow comes from [AGENTS.md](../AGENTS.md).
 
 ## Stack and structure
 
@@ -10,7 +10,7 @@ Next.js 16.4.0 App Router, React 19.3.0, strict TypeScript 5.9.3, Tailwind 4.3.3
 src/app/
   layout.tsx                     # Existing fonts, metadata, skip link
   globals.css                    # Tokens and editorial responsive styles
-  (marketing)/                   # Unchanged homepage and marketing shell
+  (marketing)/                   # Preserved homepage and marketing shell
   (auth)/                        # Login/signup and server actions
   auth/callback/                 # Default-template PKCE exchange
   dashboard/                     # Protected light workspace and loading/errors
@@ -21,10 +21,12 @@ src/app/
     opengraph-image/             # Explicit public PNG Route Handler
     status/                      # Verified visitor waiting room
   api/drops/                     # List/create, owner read/edit/state/share routes
+    [id]/queue/                  # Owner-only queue counts
+  api/queue/[slug]/              # Verified join/own status and public stats
 src/components/{auth,drops,queue,ui}/ # Accessible native editorial controls
 src/lib/auth/                    # Supabase clients, identity, config/redirects
 src/lib/                         # Launch validation, dates/countdown, DB options
-src/server/{db,drops,share}/      # Server-only database, domain, image rendering
+src/server/{db,drops,admission,share}/ # Server-only database, domain, image rendering
 src/proxy.ts                     # Refresh and cookie forwarding
 assets/fonts/                    # Licensed static PNG fonts
 drizzle/                         # Reviewed SQL, snapshots, journal
@@ -114,7 +116,7 @@ typefaces/tokens are preserved; no homepage design changes.
 
 The owner studio privately previews drafts and downloads real 1200 × 630 PNGs. Minimal uses Geist with serif brand emphasis; Editorial uses Instrument Serif for the title; Poster uses the approved dark palette. Private `theme=minimal|editorial|poster` selects a preview/download without mutating saved configuration; invalid values return 400. `download=1` adds a slug/theme attachment filename. Preview loading/error/retry and clipboard/manual-copy states are present. Draft public-link copy is disabled.
 
-Public images use the saved launch theme and return 404 for drafts/missing slugs. Metadata explicitly sets canonical, Open Graph, and Twitter large-image URLs from `APP_URL`. A normal image Route Handler avoids inheriting dynamic image-file metadata into the future status placeholder. Rendering uses [Next.js ImageResponse](https://nextjs.org/docs/app/api-reference/functions/image-response), bundled static fonts/licenses, and stable launch facts. Production traces include font assets. No external image service, bucket, stored PNG, or live queue values are needed.
+Public images use the saved launch theme and return 404 for drafts/missing slugs. Metadata explicitly sets canonical, Open Graph, and Twitter large-image URLs from `APP_URL`. A normal image Route Handler avoids inheriting dynamic image-file metadata into the private waiting room. Rendering uses [Next.js ImageResponse](https://nextjs.org/docs/app/api-reference/functions/image-response), bundled static fonts/licenses, and stable launch facts. Production traces include font assets. No external image service, bucket, stored PNG, or live queue values are needed.
 
 ## Tests and delivery
 
@@ -157,6 +159,20 @@ Database tests execute the same TypeScript domain through `tsx` with the server-
 module condition. Live tests use only the authorized account and scoped launches
 with cleanup. Multiple synthetic visitors are restricted to guarded disposable CI
 PostgreSQL, never provider Auth. Concurrency is tested with a five-connection pool.
+
+The waiting room requires a verified SSR session and is marked noindex. It renders
+real persisted entry number/status and waiting-ahead count; no entry is created by
+a GET or page load. The client validates snapshots and polls every 10 seconds only
+while visible, refreshes on focus/reconnection, times out requests after 8 seconds,
+and prevents overlapping join/poll operations. Offline/errors retain labeled last
+data; a 401 hides private entry data and offers sign-in with a safe launch return.
+404 hides unavailable entries. All three existing themes share the approved tokens.
+
+The Day 3 local validation ran 98 unit tests, 16 live PostgreSQL tests, and all 22
+desktop/mobile browser tests. The additional distinct-visitor PostgreSQL case is
+restricted to disposable CI fixtures. Existing Day 2 auth, launch management,
+public-page, and PNG tests remain part of the full suite. See [DAY_3.md](DAY_3.md)
+for checkpoint evidence and limitations.
 
 ## Day 4 admission, not implemented
 

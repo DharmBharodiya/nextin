@@ -21,7 +21,7 @@ and waits for the exact SHA's required GitHub Actions jobs before the next start
 Only verified identity and queue membership are in scope. Offers, expiration,
 claims, Redis, WebSockets, payments, and a public SDK remain later work.
 
-## Planned HTTP contract
+## Implemented HTTP contract
 
 | Method | Route | Result and authorization |
 | --- | --- | --- |
@@ -63,8 +63,8 @@ This is correctness coverage, not a throughput or latency benchmark.
 
 ## Queue API checkpoint validation
 
-Join/private status/public stats routes are implemented. Owner stats remain the
-dashboard checkpoint. Lint, typecheck, 91 unit tests, production build, and both
+This checkpoint added join/private status/public stats routes; owner stats followed
+in the dashboard checkpoint below. Lint, typecheck, 91 unit tests, production build, and both
 desktop/mobile public-launch browser tests passed. PostgreSQL passed 14 live tests
 with one distinct-visitor CI-only case skipped. Browser checks exercise actual
 published counts, unauthenticated join/status rejection, injected identity-query
@@ -94,3 +94,62 @@ Lint, typecheck, 98 unit tests, and production build passed. PostgreSQL passed
 tests passed, including the preserved Day 2 launch/share-card journey and real
 visitor entry reflected in organizer counts, refresh, logout, and private API
 denial. Desktop/mobile layouts and accessibility were checked; fixtures cleaned up.
+
+## Integration and handoff
+
+All requested Day 3 features are implemented locally. Existing Day 2 authentication,
+launch CRUD/publication, public pages, and share-card functionality remain covered.
+Only obsolete availability copy changed on the homepage; its design is preserved.
+
+Final implementation checks executed: lint, typecheck, 98 unit tests, production
+build, and all 22 desktop/mobile Chromium tests passed. The latest PostgreSQL
+suite passed 16 tests with one explicit CI-only distinct-visitor skip. Disposable
+PostgreSQL CI executes that additional concurrent-visitor case. Tests cover actual
+domain transactions, 16 duplicate concurrent joins, 12 distinct concurrent visitors
+plus an initial entry, FIFO numbers/waiting counts, rollback/conflicting joins,
+foreign keys/uniqueness/immutability/RLS, private ownership, and launch restrictions.
+These workloads assert correctness; they provide no throughput measurements.
+
+Browser checks use the authorized confirmed account and real production-server
+responses, including six concurrent authenticated retries, saved themes, pause/resume,
+reload persistence, offline recovery, expired cookies, private API denial, and
+owner counts. No browser Auth identity or queue response is fabricated. Desktop,
+mobile, and 320px screenshots were reviewed; axe found no violations in tested
+pages. Scoped test launches/entries were cleaned up. No live Auth users were created or deleted.
+
+Migration `0003_true_doctor_faustus.sql` is applied locally alongside the unchanged
+three Day 2 migrations. All four checksums match and none are pending. Remote
+session-pooler connections verify TLS certificates and hostnames. No new external
+configuration is required for local Day 3 beyond the existing real Day 2 settings.
+Apply reviewed migrations to another authorized deployment before using its queue.
+
+Known limitations: hosted deployment, real confirmation-mailbox clicks, Safari/Firefox
+certification, and controlled k6 load measurement remain unperformed. CI intentionally
+lacks hosted Supabase secrets and skips live account browser tests; those all ran
+locally. Polling provides moderate updates rather than push delivery. A queue number
+is a stable FIFO identifier, not an invitation or a promise of availability.
+
+Day 4 remains unimplemented: admission offers, expiry, idempotent verified-recipient
+claims, transactional capacity protection, competing final-slot/expired-claim tests,
+and authoritative offer/claim dashboard counts. Keep the existing drop-before-entry
+lock order and use new version-controlled migrations. No Redis, WebSockets, Stripe,
+or public SDK was added. Main has not been merged by this work.
+
+## Verified checkpoint history
+
+All commits below were pushed to `feat/visitor-queue`. The exact SHA/branch/push
+event and latest-attempt required `validate` job were verified through authenticated
+GitHub API access (`gh` is not installed). Every listed run passed before the next
+checkpoint began. The final documentation commit and its exact CI run are reported
+in the completion handoff, since a commit cannot include its own SHA.
+
+| Checkpoint | Full commit SHA | GitHub Actions result |
+| --- | --- | --- |
+| Preserve CI gate | `b186399f717eab60fabcddf7e950e26b6cd62cad` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38277111280) |
+| Queue schema and migration | `04920979fdabbbf484655c06f327fb898810bc3f` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38278068368) |
+| Verified visitor auth and safe launch return | `e056431d98f34cf921e539a3853aaaab64aa446e` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38279845881) |
+| Transactional FIFO, duplicate handling, concurrency and rollback | `d225f9ebfea11e34e80f65c843da7af1dab22d85` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38292397441) |
+| Secure queue APIs and public aggregate counts | `6910705f90a14cc1a6411d9e78e0748df0756d3d` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38296013188) |
+| Responsive real waiting room and verified visitor browser journey | `1301d8e40c967e9ba5bb12d683350e26b0fd0ce1` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38299070507) |
+| Authoritative owner queue counts | `e61077f7d5f21938c1a490a53651de852cb998b7` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38301897233) |
+| Availability copy, saved themes, pause/resume browser regressions | `4134cc866f2a06aa8b3f4d1403e1ccb692c51ab1` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38329519281) |

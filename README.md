@@ -2,9 +2,9 @@
 
 The launch layer for what’s next. A minimalist launch platform for developers and independent makers.
 
-Day 2 implements Supabase SSR authentication, owner-authorized launch creation/editing/publication, public launch pages, and a branded share-card studio. The Day 1 homepage and design foundation are preserved. Queue joining, admission, claims, and live statistics are Day 3 work, clearly marked in the UI.
+Nextin supports Supabase SSR authentication, owner-authorized launch management, public launch pages, and branded share cards. Day 3 adds verified visitor identity, a persistent transactional FIFO queue, the waiting room, and real organizer queue counts. The existing design is preserved. Invitation offers and claims remain Day 4 work.
 
-Product scope: [Master spec](docs/MASTER_SPEC.md). Implementation: [Architecture](docs/ARCHITECTURE.md). Workflow: [AGENTS.md](AGENTS.md). Checkpoints: [Day 2](docs/DAY_2.md).
+Product scope: [Master spec](docs/MASTER_SPEC.md). Implementation: [Architecture](docs/ARCHITECTURE.md). Design: [Design system](docs/DESIGN_SYSTEM.md). Workflow: [AGENTS.md](AGENTS.md). Checkpoints: [Day 2](docs/DAY_2.md), [Day 3](docs/DAY_3.md).
 
 ## Local setup
 
@@ -34,8 +34,10 @@ Open http://localhost:3000. Interface fonts retain `next/font`, requiring Google
 3. Save a draft, edit it from the dashboard, then publish. Published URLs stay stable.
 4. Visit `/d/[slug]`, copy its public URL, or pause/resume/end the launch.
 5. Open `/dashboard/drops/[id]/share`, preview Minimal/Editorial/Poster, and download a real 1200 × 630 PNG. Public social previews use the saved launch theme.
+6. As a visitor, enter `/d/[slug]/status`, sign in with a verified email, and join once the launch opens. Refreshing or retrying retains the same saved queue number.
+7. As the organizer, view actual total/waiting counts in the dashboard and refresh them in launch management. Pausing closes new joins and retains existing entries.
 
-Drafts and organizer identifiers never enter public pages or public images. Private previews require ownership. Planned capacity is configuration, not a remaining-spots metric.
+Drafts and organizer identifiers never enter public pages or public images. Private previews and organizer counts require ownership. Visitor status exposes only that verified account's entry. Planned capacity is configuration, not a remaining-spots metric or queue-length limit. Joining does not allocate an invitation.
 
 ## Validation
 
@@ -49,11 +51,11 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Live database/browser tests use an authorized confirmed organizer through `E2E_TEST_EMAIL` and `E2E_TEST_PASSWORD` in ignored `.env.local`. Database assertions roll back rows; browser tests create uniquely named launches and delete only their own scoped data. Never use an arbitrary production account or point `TEST_DATABASE_URL` at a hosted database.
+Live database/browser tests use an authorized confirmed account through `E2E_TEST_EMAIL` and `E2E_TEST_PASSWORD` in ignored `.env.local`. Constraint assertions roll back; transactional queue/browser tests create uniquely named launches and delete only their own scoped data. They never create or delete live Auth users. Never use an arbitrary production account or point `TEST_DATABASE_URL` at a hosted database.
 
-Playwright owns a production server on port 3100 with a matching canonical origin. It checks desktop/mobile Chromium, 320px overflow, accessibility, protected routes, session/logout, launch management, real PNG downloads, and public metadata. Live organizer tests disable credential-bearing traces/videos and mask email in screenshots. Build before browser tests. Reports use ignored `playwright-report/` and `test-results/`.
+Playwright owns a production server on port 3100 with a matching canonical origin. It checks desktop/mobile Chromium, 320px overflow, accessibility, protected routes, session/logout, launch management, real PNG downloads, and public metadata. Visitor coverage includes real joining/retries, persistence, all saved themes, pause/resume, offline recovery, expired-session privacy, and organizer counts. Live tests disable credential-bearing traces/videos and mask organizer email in screenshots. Build before browser tests. Reports use ignored `playwright-report/` and `test-results/`.
 
-CI uses disposable PostgreSQL 17 with a small provider-schema fixture, applies real migrations, and tests constraints/RLS, checksums, public pages, and PNGs. It does not simulate hosted Supabase Auth. Live organizer tests skip when explicit credentials are absent. Commits are checked and pushed incrementally; merging requires review and passing CI.
+CI uses disposable PostgreSQL 17 with a small provider-schema fixture, applies real migrations, and tests constraints/RLS, concurrent duplicate and distinct-visitor joins, FIFO persistence, rollback, authorization, checksums, public pages, and PNGs. It does not simulate hosted Supabase Auth. Live account tests skip when explicit credentials are absent; distinct synthetic-visitor tests run only in disposable CI PostgreSQL. Each small checkpoint is checked, committed, pushed, and gated on the exact SHA's required CI job before further feature development. Merging requires user approval.
 
 ## Remaining setup and limitations
 
@@ -61,4 +63,6 @@ Local Supabase/database configuration is verified. Receiving and clicking a real
 
 Hosting requires actual Vercel environment values, full PEM CA as server-only `DATABASE_SSL_CA`, HTTPS `APP_URL`, and matching Supabase Site URL/callback allowlist. Local setup does not constitute a deployed release. Verify provider delivery limits and production SMTP before opening signup to real users.
 
-Next: verified visitor identity and transactional FIFO queue joining, followed by offers/claims and real database concurrency tests. No queue engine or additional service is included in Day 2.
+The waiting room polls every 10 seconds while visible and refreshes on focus/reconnection. No wait-time estimates, progress percentages, or invitations are fabricated. This is correctness coverage, not a load benchmark or full cross-browser certification.
+
+Next: Day 4 admission offers, expiration, and idempotent claims with transactional capacity protection and competing-claim tests. No Redis, WebSockets, Stripe, or public SDK has been introduced.
