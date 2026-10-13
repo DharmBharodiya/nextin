@@ -166,8 +166,8 @@ test("live organizer creates, edits, publishes, and manages a launch", async ({
     await expect(publicPage.getByText("25 invitations planned")).toBeVisible();
     await expect(publicPage.getByRole("timer")).toBeVisible();
     await expect(
-      publicPage.getByRole("button", { name: /Queue joining/ }),
-    ).toBeDisabled();
+      publicPage.getByRole("link", { name: "Enter waiting room" }),
+    ).toHaveAttribute("href", `/d/${slug}/status`);
     expect(
       (await new AxeBuilder({ page: publicPage }).analyze()).violations,
     ).toEqual([]);

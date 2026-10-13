@@ -5,6 +5,7 @@ import { getVerifiedOrganizer } from "@/lib/auth/identity";
 import { getDatabase } from "@/server/db/client";
 import { drops } from "@/server/db/schema";
 import { launchSchema, type LaunchErrors, type Launch } from "@/lib/drops";
+import { queueCountFields } from "@/server/admission/stats";
 
 export class LaunchError extends Error {
   constructor(
@@ -46,6 +47,27 @@ export async function listOwnDrops() {
       .where(eq(drops.ownerId, owner.id))
       .orderBy(desc(drops.createdAt))
   ).map(serialize);
+}
+
+const fieldsWithQueue = { ...fields, ...queueCountFields };
+function serializeWithQueue(row: Omit<Launch, "startsAt"> & {
+  startsAt: Date; queueTotal: number; queueWaiting: number; canJoin: boolean;
+}) {
+  const { queueTotal, queueWaiting, canJoin, ...drop } = row;
+  return { ...serialize(drop), queue: { total: queueTotal, waiting: queueWaiting }, canJoin };
+}
+export async function listOwnDropsWithQueue() {
+  const owner = await organizer();
+  return (await getDatabase().select(fieldsWithQueue).from(drops)
+    .where(eq(drops.ownerId, owner.id)).orderBy(desc(drops.createdAt))).map(serializeWithQueue);
+}
+export async function getOwnDropWithQueue(id: string) {
+  const owner = await organizer();
+  validateId(id);
+  const [drop] = await getDatabase().select(fieldsWithQueue).from(drops)
+    .where(and(eq(drops.id, id), eq(drops.ownerId, owner.id)));
+  if (!drop) throw new LaunchError(404, "Launch not found.");
+  return serializeWithQueue(drop);
 }
 export async function createDrop(input: unknown) {
   const owner = await organizer();

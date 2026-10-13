@@ -66,9 +66,21 @@ test("published launch and social PNG are public while its draft stays private",
       "2030-01-01T12:00:00.000Z",
     );
     await expect(page.getByRole("timer")).toBeVisible();
+    const publicStats = await request.get(`/api/queue/${slug}/stats`);
+    expect(publicStats.status()).toBe(200);
+    expect(await publicStats.json()).toEqual({ stats: { slug, total: 0, waiting: 0, canJoin: false, status: "scheduled" } });
+    expect((await request.get(`/api/queue/${slug}`)).status()).toBe(401);
+    expect((await request.post(`/api/queue/${slug}`, {
+      headers: { origin: new URL(page.url()).origin }, data: {},
+    })).status()).toBe(401);
+    expect((await request.get(`/api/queue/${slug}?visitorId=someone-else`)).status()).toBe(400);
     await expect(
-      page.getByRole("button", { name: /Queue joining/ }),
-    ).toBeDisabled();
+      page.getByRole("link", { name: "Enter waiting room" }),
+    ).toHaveAttribute("href", `/d/${slug}/status`);
+    await page.getByRole("link", { name: "Enter waiting room" }).click();
+    await expect(page).toHaveURL(/\/login\?next=/);
+    expect(new URL(page.url()).searchParams.get("next")).toBe(`/d/${slug}/status`);
+    await page.goto(`/d/${slug}`);
     expect(
       (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
     ).toEqual([]);
@@ -97,6 +109,7 @@ test("published launch and social PNG are public while its draft stays private",
       ),
     ).toBe(true);
     await page.goto(`/d/${draftSlug}`);
+    expect((await request.get(`/api/queue/${draftSlug}/stats`)).status()).toBe(404);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Nothing here. Yet.",
     );

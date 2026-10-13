@@ -6,7 +6,7 @@ import { getPublicDrop } from "@/server/drops/service";
 import { getAppOrigin } from "@/server/config";
 import { formatLaunchDate } from "@/lib/drops";
 import { Countdown } from "@/components/drops/countdown";
-import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const drop = await getPublicDrop((await params).slug);
@@ -85,7 +85,7 @@ async function PublicLaunch({ params }: Props) {
           </div>
           <div>
             <p className="eyebrow">Invitation capacity</p>
-            <p>{drop.capacity.toLocaleString("en")} invitations planned</p>
+            <p>{drop.capacity.toLocaleString("en")} {drop.capacity === 1 ? "invitation" : "invitations"} planned</p>
           </div>
         </div>
         {drop.status !== "paused" && drop.status !== "ended" ? (
@@ -98,10 +98,9 @@ async function PublicLaunch({ params }: Props) {
           </p>
         )}
         <div className="queue-preview">
-          <Button disabled>Queue joining · Day 3</Button>
+          <ButtonLink href={`/d/${drop.slug}/status`}>Enter waiting room</ButtonLink>
           <p className="field-help">
-            Queue joining is coming in Day 3. No invitations are being allocated
-            yet.
+            Verify your email to keep one place in line. No invitations are being allocated yet.
           </p>
         </div>
       </main>

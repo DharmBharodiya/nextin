@@ -36,3 +36,16 @@ test("bad confirmation links fail securely with a useful recovery path", async (
     page.getByRole("alert").filter({ hasText: "another browser" }),
   ).toBeVisible();
 });
+
+test("visitor authentication preserves a safe waiting-room destination", async ({ page }) => {
+  const destination = "/d/first-launch/status";
+  await page.goto(`/login?next=${encodeURIComponent(destination)}`);
+  await expect(page.getByText("Verify your email to join this launch.", { exact: false })).toBeVisible();
+  await page.getByRole("link", { name: "Create an account" }).click();
+  expect(new URL(page.url()).searchParams.get("next")).toBe(destination);
+  await page.goto(`/auth/callback?next=${encodeURIComponent(destination)}`);
+  await expect(page.getByRole("alert").filter({ hasText: "automatic sign-in" })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("next")).toBe(destination);
+  await page.getByRole("link", { name: "Create an account" }).click();
+  expect(new URL(page.url()).searchParams.get("next")).toBe(destination);
+});

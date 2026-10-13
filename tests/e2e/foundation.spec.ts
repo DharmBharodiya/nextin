@@ -13,6 +13,7 @@ test("homepage is responsive, accessible, and honestly describes the planned pro
     "Everybody wants in. We keep it fair.",
   );
   await expect(page.getByText("Currently in development")).toBeVisible();
+  await expect(page.getByText(/Verified queues now keep your place/)).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -62,7 +63,7 @@ test("keyboard navigation reaches the main content and sign-in", async ({
   );
 });
 
-test("organizer previews require sign-in and public placeholders remain available", async ({
+test("organizer routes require sign-in and missing public launches remain concealed", async ({
   page,
 }) => {
   for (const route of [
@@ -92,7 +93,7 @@ test("organizer previews require sign-in and public placeholders remain availabl
     "Nothing here. Yet.",
   );
   await page.goto("/d/preview/status");
-  await expect(page.getByText(/claims are not available yet/)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nothing here. Yet.");
   const missingPage = await page.goto("/this-page-does-not-exist");
   expect(missingPage?.status()).toBe(404);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
