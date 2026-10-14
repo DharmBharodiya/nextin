@@ -9,6 +9,7 @@ import * as schema from "../../src/server/db/schema.ts";
 import { joinQueueTransaction, getVisitorQueueSnapshot, getPublishedQueueStats } from "../../src/server/admission/queue.ts";
 import { getOwnedQueueStats } from "../../src/server/admission/stats.ts";
 import { processAdmission } from "../../src/server/admission/processing.ts";
+import { claimOfferTransaction, getVisitorOffer } from "../../src/server/admission/claim.ts";
 
 let client;
 let ownerId;
@@ -494,3 +495,75 @@ test("processor and trusted direct SQL cannot bypass capacity or client executio
     });
     await assert.rejects(processAdmission(queueDatabase, randomUUID()), { status: 404 });
   }));
+
+async function admissionFixture(run, ttl = 300) {
+  return queueFixture(async fixture => {
+    await client`update public.drops set offer_ttl_seconds = ${ttl} where id = ${fixture.id}`;
+    await joinQueueTransaction(queueDatabase, fixture.slug, ownerId);
+    await processAdmission(queueDatabase, fixture.id);
+    const [offer] = await client`select id from public.admission_offers where drop_id = ${fixture.id}`;
+    await run({ ...fixture, offerId: offer.id });
+  });
+}
+test("simultaneous identical claims produce one durable reference and remain idempotent after closing", async () =>
+  admissionFixture(async ({ id, slug, offerId }) => {
+    const results = await Promise.all(Array.from({ length: 16 }, () => claimOfferTransaction(queueDatabase, offerId, ownerId)));
+    assert.equal(results.filter(r => r.created).length, 1);
+    assert.equal(new Set(results.map(r => r.claim.id)).size, 1);
+    assert.equal(new Set(results.map(r => r.claim.referenceCode)).size, 1);
+    const [counts] = await client`select (select count(*)::int from public.claims where drop_id = ${id}) as confirmed, (select count(*)::int from public.admission_offers where drop_id = ${id} and status = 'active') as active`;
+    assert.deepEqual(counts, { confirmed: 1, active: 0 });
+    assert.equal((await getVisitorQueueSnapshot(queueDatabase, slug, ownerId)).entry.status, "confirmed");
+    const status = await getVisitorOffer(queueDatabase, offerId, ownerId);
+    assert.deepEqual(status.claim, results[0].claim);
+    await client`update public.drops set status = 'ended' where id = ${id}`;
+    await processAdmission(queueDatabase, id);
+    assert.deepEqual(await claimOfferTransaction(queueDatabase, offerId, ownerId), { claim: results[0].claim, created: false });
+    await assert.rejects(client`update public.claims set reference_code = gen_random_uuid() where drop_id = ${id}`, { code: "23514" });
+  }));
+test("wrong recipients and nonexistent offers cannot read or claim admission", async () =>
+  admissionFixture(async ({ id, offerId }) => {
+    await assert.rejects(claimOfferTransaction(queueDatabase, offerId, randomUUID()), { status: 404 });
+    await assert.rejects(getVisitorOffer(queueDatabase, offerId, randomUUID()), { status: 404 });
+    await assert.rejects(claimOfferTransaction(queueDatabase, randomUUID(), ownerId), { status: 404 });
+    assert.equal((await client`select id from public.claims where drop_id = ${id}`).length, 0);
+  }));
+test("expired claiming commits cleanup and repeated expiration cannot create or reverse claims", async () =>
+  admissionFixture(async ({ id, offerId }) => {
+    await client`select pg_sleep(1.05)`;
+    await assert.rejects(claimOfferTransaction(queueDatabase, offerId, ownerId), { status: 410 });
+    assert.equal((await getVisitorOffer(queueDatabase, offerId, ownerId)).status, "expired");
+    assert.equal((await client`select status from public.admission_offers where id = ${offerId}`)[0].status, "expired");
+    assert.equal((await client`select id from public.claims where drop_id = ${id}`).length, 0);
+    assert.deepEqual(await processAdmission(queueDatabase, id), { created: 0, expired: 0, available: 1 });
+  }, 1));
+test("claim rollback restores an active offer and a later retry confirms safely", async () =>
+  admissionFixture(async ({ id, offerId }) => {
+    await assert.rejects(queueDatabase.transaction(async tx => {
+      await claimOfferTransaction(tx, offerId, ownerId);
+      throw new Error("claim-interruption-test");
+    }), { message: "claim-interruption-test" });
+    assert.equal((await client`select id from public.claims where drop_id = ${id}`).length, 0);
+    assert.equal((await getVisitorOffer(queueDatabase, offerId, ownerId)).status, "active");
+    assert.equal((await claimOfferTransaction(queueDatabase, offerId, ownerId)).created, true);
+  }));
+test("claims and expiry racing behind a held drop lock agree on the database deadline", async () =>
+  admissionFixture(async ({ id, offerId }) => {
+    let releaseLock; let lockAcquired;
+    const hold = new Promise(resolve => { releaseLock = resolve; });
+    const acquired = new Promise(resolve => { lockAcquired = resolve; });
+    const blocker = client.begin(async tx => {
+      await tx`select id from public.drops where id = ${id} for update`;
+      lockAcquired();
+      await hold;
+    });
+    await acquired;
+    const claimAttempt = claimOfferTransaction(queueDatabase, offerId, ownerId).then(r => ({ result: r }), e => ({ status: e.status }));
+    const expiryAttempt = processAdmission(queueDatabase, id);
+    try { await client`select pg_sleep(1.1)`; } finally { releaseLock(); }
+    await blocker;
+    assert.equal((await claimAttempt).status, 410);
+    await expiryAttempt;
+    assert.equal((await client`select id from public.claims where drop_id = ${id}`).length, 0);
+    assert.equal((await getVisitorOffer(queueDatabase, offerId, ownerId)).status, "expired");
+  }, 1));

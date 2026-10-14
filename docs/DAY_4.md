@@ -43,8 +43,9 @@ claim time even if scheduling is delayed. Processing/recovery is idempotent.
 
 The schema migration is applied in the authorized development database. The user
 confirmed the configured Supabase project is isolated development/test only and
-authorized scoped tests with the existing confirmed organizer. No offers,
-claims, scheduled jobs or UI states are claimed as implemented at this checkpoint.
+authorized scoped tests with the existing confirmed organizer. Schema, internal
+processing and private claim APIs are implemented. Scheduled processing and
+visitor/organizer UI integration remain later checkpoints.
 
 Schema validation: lint, typecheck, 98 unit tests and production build passed.
 Real PostgreSQL passed 19 tests with one CI-only distinct-visitor test skipped.
@@ -93,3 +94,32 @@ one final slot; actual rollback/recovery, deadline expiration, idempotent cleanu
 launch-state restrictions, client execution denial and commit-time capacity checks
 passed. The processor is still an internal primitive; no scheduled job or request
 integration is enabled yet.
+
+## Claim HTTP contract
+
+`GET /api/offers/[id]` requires the verified recipient and returns only their
+offer/claim, deadline and database time. `POST /api/offers/[id]/claim` requires
+the verified recipient, exact canonical Origin and an empty JSON object. Query
+parameters and supplied identities are rejected. Results are private/no-store.
+New claims return 201, authorized retries 200, invalid input 400, missing identity
+401, wrong Origin 403, missing/other-recipient offers 404, closed launches 409,
+expired offers 410 and sanitized dependency failures 503. A failed expiry attempt
+commits cleanup before the HTTP error; it does not roll back released capacity.
+
+`0006_idempotent-claims.sql` locks drop, recipient entry and offer, checks for an
+existing authorized claim first, expires overdue offers, and compares the database
+deadline again after waiting for locks. A successful transition writes one shared
+confirmation timestamp into offer and claim, changes entry status, and persists a
+UUID reference atomically. Confirmed claim records are immutable. Client execution
+is revoked. No existing data is deleted or reconstructed and scheduling is unchanged.
+
+Claim validation: lint, types, 103 unit tests and production build passed. Real
+PostgreSQL passed 29 tests with two disposable-CI-only cases skipped. Sixteen
+concurrent claim attempts produced one entitlement/reference; authorized retries
+remain successful after launch end. Wrong-recipient reads/claims, expired attempts,
+durable cleanup, interrupted claim rollback/retry, immutable references and a
+claim/expiry race blocked past the database deadline passed. Seven migration
+checksums match with none pending. An initial local migration/test setup failure
+did not reproduce: the unchanged reviewed migration succeeded on diagnostic retry,
+the confirmed test-account sign-in was reverified, then the entire SQL suite passed.
+No underlying cause or failed check is represented as a diagnosed fix.
