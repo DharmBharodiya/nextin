@@ -8,6 +8,7 @@ import { connectDatabase } from "../../scripts/database.mjs";
 import * as schema from "../../src/server/db/schema.ts";
 import { joinQueueTransaction, getVisitorQueueSnapshot, getPublishedQueueStats } from "../../src/server/admission/queue.ts";
 import { getOwnedQueueStats } from "../../src/server/admission/stats.ts";
+import { processAdmission } from "../../src/server/admission/processing.ts";
 
 let client;
 let ownerId;
@@ -412,4 +413,84 @@ test("offer and claim RLS isolate visitors and reject direct client mutation", a
     assert.equal((await tx`select id from public.claims where drop_id = ${drop.id}`).length, 0);
     await tx.unsafe("SET LOCAL ROLE anon");
     await assert.rejects(tx.savepoint(sp => sp`select id from public.claims`), { code: "42501" });
+  }));
+
+test("concurrent admission processors serialize the final slot and repeat safely", async () =>
+  queueFixture(async ({ id, slug }) => {
+    const joined = await joinQueueTransaction(queueDatabase, slug, ownerId);
+    const results = await Promise.all(Array.from({ length: 16 }, () => processAdmission(queueDatabase, id)));
+    assert.equal(results.reduce((sum, r) => sum + r.created, 0), 1);
+    const offers = await client`select * from public.admission_offers where drop_id = ${id}`;
+    assert.equal(offers.length, 1);
+    assert.equal(offers[0].queue_entry_id, joined.entry.id);
+    assert.equal((await getVisitorQueueSnapshot(queueDatabase, slug, ownerId)).entry.status, "offered");
+    assert.deepEqual(await processAdmission(queueDatabase, id), { created: 0, expired: 0, available: 0 });
+  }));
+test("allocation rollback/interruption leaves no offer and recovery processes the same entry", async () =>
+  queueFixture(async ({ id, slug }) => {
+    await joinQueueTransaction(queueDatabase, slug, ownerId);
+    await assert.rejects(queueDatabase.transaction(async tx => {
+      assert.equal((await processAdmission(tx, id)).created, 1);
+      throw new Error("interrupted-test-transaction");
+    }), { message: "interrupted-test-transaction" });
+    assert.equal((await client`select id from public.admission_offers where drop_id = ${id}`).length, 0);
+    assert.equal((await getVisitorQueueSnapshot(queueDatabase, slug, ownerId)).entry.status, "waiting");
+    assert.equal((await processAdmission(queueDatabase, id)).created, 1);
+  }));
+test("deadline expiry is durable, idempotent and does not requeue the expired entry", async () =>
+  queueFixture(async ({ id, slug }) => {
+    await client`update public.drops set offer_ttl_seconds = 1 where id = ${id}`;
+    await joinQueueTransaction(queueDatabase, slug, ownerId);
+    assert.equal((await processAdmission(queueDatabase, id)).created, 1);
+    await client`select pg_sleep(1.05)`;
+    assert.deepEqual(await processAdmission(queueDatabase, id), { created: 0, expired: 1, available: 1 });
+    assert.deepEqual(await processAdmission(queueDatabase, id), { created: 0, expired: 0, available: 1 });
+    assert.equal((await getVisitorQueueSnapshot(queueDatabase, slug, ownerId)).entry.status, "expired");
+    assert.equal((await joinQueueTransaction(queueDatabase, slug, ownerId)).created, false);
+  }));
+test("paused/future/draft launches cannot allocate and closing expires only active offers", async () =>
+  queueFixture(async ({ id, slug }) => {
+    await joinQueueTransaction(queueDatabase, slug, ownerId);
+    await client`update public.drops set status = 'paused' where id = ${id}`;
+    assert.equal((await processAdmission(queueDatabase, id)).created, 0);
+    await client`update public.drops set status = 'scheduled', starts_at = '2099-01-01' where id = ${id}`;
+    assert.equal((await processAdmission(queueDatabase, id)).created, 0);
+    await client`update public.drops set status = 'draft' where id = ${id}`;
+    assert.equal((await processAdmission(queueDatabase, id)).created, 0);
+    await client`update public.drops set status = 'live', starts_at = '2000-01-01' where id = ${id}`;
+    assert.equal((await processAdmission(queueDatabase, id)).created, 1);
+    await client`update public.drops set status = 'ended' where id = ${id}`;
+    assert.deepEqual(await processAdmission(queueDatabase, id), { created: 0, expired: 1, available: 1 });
+  }));
+test("FIFO fills exact capacity and released inventory goes to the next visitor", { skip: !process.env.TEST_DATABASE_URL }, async () =>
+  queueFixture(async ({ id, slug }) => {
+    await client`update public.drops set capacity = 2, offer_ttl_seconds = 1 where id = ${id}`;
+    const first = await joinQueueTransaction(queueDatabase, slug, ownerId);
+    const next = await joinQueueTransaction(queueDatabase, slug, fixtureVisitors[0]);
+    const third = await joinQueueTransaction(queueDatabase, slug, fixtureVisitors[1]);
+    const results = await Promise.all(Array.from({ length: 8 }, () => processAdmission(queueDatabase, id)));
+    assert.equal(results.reduce((sum, r) => sum + r.created, 0), 2);
+    assert.deepEqual(new Set((await client`select queue_entry_id from public.admission_offers where drop_id = ${id}`).map(r => r.queue_entry_id)), new Set([first.entry.id, next.entry.id]));
+    await assert.rejects(client.begin(async tx => {
+      await tx`update public.drops set capacity = 1 where id = ${id}`;
+    }), { code: "23514" });
+    await client`select pg_sleep(1.05)`;
+    const reuse = await processAdmission(queueDatabase, id);
+    assert.deepEqual(reuse, { created: 1, expired: 2, available: 1 });
+    const active = await client`select queue_entry_id from public.admission_offers where drop_id = ${id} and status = 'active'`;
+    assert.deepEqual(active.map(r => r.queue_entry_id), [third.entry.id]);
+  }));
+test("processor and trusted direct SQL cannot bypass capacity or client execution grants", async () =>
+  queueFixture(async ({ id, slug }) => {
+    await joinQueueTransaction(queueDatabase, slug, ownerId);
+    await processAdmission(queueDatabase, id);
+    await assert.rejects(client.begin(async tx => {
+      const [o] = await tx`select * from public.admission_offers where drop_id = ${id}`;
+      await tx`insert into public.claims (drop_id,queue_entry_id,offer_id,confirmed_at) values (${id},${o.queue_entry_id},${o.id},clock_timestamp())`;
+    }), { code: "23514" });
+    await client.begin(async tx => {
+      await tx.unsafe("SET LOCAL ROLE authenticated");
+      await assert.rejects(tx.savepoint(sp => sp`select public.nextin_process_admission(${id},true)`), { code: "42501" });
+    });
+    await assert.rejects(processAdmission(queueDatabase, randomUUID()), { status: 404 });
   }));

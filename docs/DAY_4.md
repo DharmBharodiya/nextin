@@ -65,3 +65,31 @@ are revoked. Existing drops/queues/auth accounts and four applied SQL files rema
 unchanged. The migration does not drop/truncate/delete existing records or enable
 a scheduled job. The generated unique-key/FK statement order was corrected before
 application; applied migration sources will never be edited.
+
+## Processing migration review
+
+`0005_admission-processing.sql` adds the shared atomic processor, immutable offer
+identity/deadlines/terminal states, insert-time parent locking, and deferred
+capacity guards on offers, claims and drop updates. Overdue offers conservatively
+occupy inventory until transitioned to expired; cleanup and allocation happen in
+the same locked transaction. The guard counts all `active` rows plus claims, so
+even delayed cleanup cannot overallocate. Client roles cannot execute processing.
+
+Only live or arrived scheduled launches allocate, in increasing entry-number
+order, at most 100 offers per processing call. Pauses preserve valid offers;
+ended launches expire active offers without changing claims. Expired entries are
+terminal. Interrupted/failed transactions roll back entry and offer changes;
+later processing retries from durable state. No scheduled job is enabled yet.
+
+The implementation uses [PostgreSQL row locks](https://www.postgresql.org/docs/17/explicit-locking.html)
+and [deferred constraint triggers](https://www.postgresql.org/docs/18/sql-createtrigger.html).
+Scheduling will use the existing [Supabase Cron](https://supabase.com/docs/guides/cron/quickstart)
+database function mechanism, not an unauthenticated HTTP worker.
+
+Processing validation: lint, typecheck and 98 unit tests passed. PostgreSQL passed
+24 live tests; two distinct-visitor cases remain disposable-CI-only. Six applied
+migration checksums match, none pending. Sixteen simultaneous processors consumed
+one final slot; actual rollback/recovery, deadline expiration, idempotent cleanup,
+launch-state restrictions, client execution denial and commit-time capacity checks
+passed. The processor is still an internal primitive; no scheduled job or request
+integration is enabled yet.
