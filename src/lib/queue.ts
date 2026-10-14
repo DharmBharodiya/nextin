@@ -6,7 +6,7 @@ export const queueJoinSchema = z.object({}).strict();
 export type VisitorQueueEntry = {
   id: string;
   entryNumber: number;
-  status: "waiting";
+  status: "waiting" | "offered" | "confirmed" | "expired";
   joinedAt: string;
 };
 export type QueueCounts = { total: number; waiting: number };
@@ -37,7 +37,7 @@ export const queueSnapshotSchema: z.ZodType<QueueSnapshot> = z.object({
   entry: z.object({
     id: z.uuid(),
     entryNumber: z.number().int().positive(),
-    status: z.literal("waiting"),
+    status: z.enum(["waiting", "offered", "confirmed", "expired"]),
     joinedAt: z.iso.datetime(),
   }).nullable(),
   waitingAhead: z.number().int().nonnegative().nullable(),

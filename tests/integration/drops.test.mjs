@@ -368,3 +368,48 @@ test("queue RLS permits only a visitor's own read and forbids direct writes", as
     await tx.unsafe("SET LOCAL ROLE anon");
     await assert.rejects(tx.savepoint(sp => sp`select id from public.queue_entries where drop_id = ${drop.id}`), { code: "42501" });
   }));
+
+async function offeredFixture(tx, drop) {
+  const [entry] = await tx`insert into public.queue_entries (drop_id,visitor_id,entry_number,status) values (${drop.id},${ownerId},1,'offered') returning id`;
+  const [offer] = await tx`insert into public.admission_offers (drop_id,queue_entry_id,created_at,expires_at) values (${drop.id},${entry.id},'2000-01-01','2099-01-01') returning *`;
+  return { entry, offer };
+}
+test("admission schema enforces one active offer, same-drop linkage and valid times", async () =>
+  isolated(async (tx, drop) => {
+    const { entry, offer } = await offeredFixture(tx, drop);
+    assert.equal(drop.offer_ttl_seconds, 300);
+    await assert.rejects(tx.savepoint(sp => sp`insert into public.admission_offers (drop_id,queue_entry_id,expires_at) values (${drop.id},${entry.id},now()+interval '5 minutes')`), { code: "23505" });
+    const [otherDrop] = await tx`insert into public.drops (owner_id,slug,title,capacity,starts_at) values (${ownerId},${`nextin-test-${randomUUID()}`},'Nextin composite FK test',1,now()) returning id`;
+    await assert.rejects(tx.savepoint(sp => sp`insert into public.admission_offers (drop_id,queue_entry_id,status,expires_at) values (${otherDrop.id},${entry.id},'expired',now()+interval '5 minutes')`), { code: "23503" });
+    await assert.rejects(tx.savepoint(sp => sp`update public.admission_offers set expires_at = created_at where id = ${offer.id}`), { code: "23514" });
+    await assert.rejects(tx.savepoint(sp => sp`update public.admission_offers set status = 'claimed' where id = ${offer.id}`), { code: "23514" });
+    await assert.rejects(tx.savepoint(sp => sp`update public.drops set offer_ttl_seconds = 0 where id = ${drop.id}`), { code: "23514" });
+  }));
+test("claim schema requires matching offer/entry/drop and a unique durable entitlement", async () =>
+  isolated(async (tx, drop) => {
+    const { entry, offer } = await offeredFixture(tx, drop);
+    await tx`update public.admission_offers set status = 'claimed', claimed_at = clock_timestamp() where id = ${offer.id}`;
+    await tx`update public.queue_entries set status = 'confirmed' where id = ${entry.id}`;
+    await assert.rejects(tx.savepoint(sp => sp`insert into public.claims (drop_id,queue_entry_id,offer_id) values (${drop.id},${randomUUID()},${offer.id})`), { code: "23503" });
+    const [claim] = await tx`insert into public.claims (drop_id,queue_entry_id,offer_id,confirmed_at) select ${drop.id},${entry.id},id,claimed_at from public.admission_offers where id = ${offer.id} returning *`;
+    assert.match(claim.reference_code, /^[0-9a-f-]{36}$/);
+    await assert.rejects(tx.savepoint(sp => sp`insert into public.claims (drop_id,queue_entry_id,offer_id) values (${drop.id},${entry.id},${offer.id})`), { code: "23505" });
+  }));
+test("offer and claim RLS isolate visitors and reject direct client mutation", async () =>
+  isolated(async (tx, drop) => {
+    const { entry, offer } = await offeredFixture(tx, drop);
+    await tx`update public.admission_offers set status = 'claimed', claimed_at = clock_timestamp() where id = ${offer.id}`;
+    await tx`update public.queue_entries set status = 'confirmed' where id = ${entry.id}`;
+    await tx`insert into public.claims (drop_id,queue_entry_id,offer_id,confirmed_at) select ${drop.id},${entry.id},id,claimed_at from public.admission_offers where id = ${offer.id}`;
+    await tx.unsafe("SET LOCAL ROLE authenticated");
+    await tx`select set_config('request.jwt.claim.sub', ${ownerId}, true)`;
+    assert.equal((await tx`select id from public.admission_offers where drop_id = ${drop.id}`).length, 1);
+    assert.equal((await tx`select id from public.claims where drop_id = ${drop.id}`).length, 1);
+    await assert.rejects(tx.savepoint(sp => sp`delete from public.claims where drop_id = ${drop.id}`), { code: "42501" });
+    await assert.rejects(tx.savepoint(sp => sp`update public.admission_offers set status = 'expired' where id = ${offer.id}`), { code: "42501" });
+    await tx`select set_config('request.jwt.claim.sub', ${randomUUID()}, true)`;
+    assert.equal((await tx`select id from public.admission_offers where drop_id = ${drop.id}`).length, 0);
+    assert.equal((await tx`select id from public.claims where drop_id = ${drop.id}`).length, 0);
+    await tx.unsafe("SET LOCAL ROLE anon");
+    await assert.rejects(tx.savepoint(sp => sp`select id from public.claims`), { code: "42501" });
+  }));
