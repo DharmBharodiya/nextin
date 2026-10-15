@@ -1,0 +1,161 @@
+# Day 5 — reliability, performance and hardening
+
+## Prerequisites and scope
+
+Day 4 is merged through PR #4. Local `main` was fast-forwarded without rewriting
+history and matches `origin/main` at
+`cd7d994cbcf6fe1ac8739de16f0f403d179cf7d1`. The initial working tree was clean.
+`feat/performance-hardening` starts at that exact commit.
+
+The latest required validate jobs were independently retrieved using the
+authenticated GitHub API (GitHub CLI is not installed):
+
+- Main merge: [38770544932](https://github.com/DharmBharodiya/nextin/actions/runs/38770544932), passed.
+- Final Day 4 `a15ffbc04badddebd93a6d3241e77302735d520c`:
+  [38691033115](https://github.com/DharmBharodiya/nextin/actions/runs/38691033115), passed.
+
+Read AGENTS, MASTER_SPEC, ARCHITECTURE, DESIGN_SYSTEM and the Day 4 handoff before
+reviewing the queue, admission/claim functions, migrations, authorization, owner
+mutations, waiting room and existing test coverage. Preserve those invariants and
+the approved UI. No load has been generated and no target environment is approved.
+
+## Incremental checkpoints
+
+1. Record this source audit, benchmark proposal and environment approval boundary.
+2. Cover visitor routes with SSR session refresh and add focused regression tests.
+3. Bound launch JSON body reads before allocation/parsing and test resource limits.
+4. Implement six reproducible k6 scenarios and target/fixture safety validation.
+5. Add scoped fixture verification, contention/resource observation and reporting.
+6. After explicit target/workload approval, run baselines and repeat identical
+   workloads for any justified optimization. Finish product recovery/a11y/mobile
+   checks and record actual results, limitations, commits and CI links here.
+
+Each checkpoint runs relevant checks, reviews its diff, commits conventionally,
+pushes immediately and waits for the exact required CI before the next subfeature.
+There is no automatic main merge, production load or security/test bypass.
+
+## Reliability audit — source evidence
+
+This is a source/coverage audit, not a new load result or blanket correctness proof.
+The Day 4 handoff records 115 unit tests, 36 hosted SQL cases plus three disposable
+CI-only cases, 24 local browser cases and actual offline Cron expiry. Its final CI
+log recorded all 39 PostgreSQL cases passing. Day 5 reruns are recorded separately.
+
+| Invariant | Existing mechanism and coverage | Audit follow-up |
+| --- | --- | --- |
+| No overselling | Drop-first row lock; all stored active offers plus claims counted; deferred capacity constraints and insert-time parent locking. Sixteen processor attempts, final-slot and positive reduction tests. | Observe contention and verify persisted inventory throughout approved workloads. |
+| Duplicate joins | Unique drop/visitor and drop/number; existing entry checked before increment under lock; rollback restores counter. | Count newly created joins separately from successful retries. |
+| Duplicate claims | Unique offer/entry/reference, recipient lookup and existing-claim return under lock. Concurrent claim retries retain one proof. | Require one created claim and identical retry proof; verify database counts. |
+| Expiration/claim race | Database wall time after drop lock; entry/offer transition and claim insert atomic. Held-lock expiry race and close/claim tests. | Test boundary timing with real transactions, without browser clock authority. |
+| Durable confirmations | Immutable claim and terminal offer data; expiry/close preserve confirmations; authorized retries survive launch end. | Verify proof/count persistence after requests and worker retries. |
+| Failed transactions | Shared SQL functions atomic; deferred failures roll back; join commits separately and remains recoverable after processing failure. | Preserve explicit transaction boundaries and audit rollback tests. |
+| Repeated/overlapping Cron | Shared locked processor; multi-drop UUID lock order; bounded tick atomic; scoped interruption/retry test. | Verify overlapping ticks/HTTP activity and backlog; report schedule delays. |
+| Capacity reuse | Expired offers transitioned before new allocation; next waiting entry chosen by immutable number; expired entries terminal. | Assert no repeated front-of-queue allocation or reversed claims. |
+| Visitor privacy | Server getUser requires confirmed nonanonymous identity; owned-entry/offer filters, private no-store responses, RLS and revoked writes/function execution. | Missing SSR proxy coverage for visitor paths must be fixed. |
+| Owner authorization | Every domain query/mutation binds verified owner; parent lock also covers edit/publish/pause/close; capacity conflicts are 409. | Keep other-owner 404 and origin/input-injection coverage. |
+| Launch state changes | Pause preserves valid offers; close expires active offers; edits reject occupied-capacity reductions; resume processes waiting entries. | Preserve real transaction and browser coverage. |
+
+READ COMMITTED is a correctness requirement, enforced by migration 0008. Do not
+remove the parent lock, capacity trigger or identity verification to improve speed.
+Previously applied migrations must not be edited.
+
+## Concrete hardening findings
+
+- `src/proxy.ts` refreshes dashboard/auth/drop API sessions but omits waiting-room,
+  queue and offer paths. Server Components cannot persist refreshed cookies. Add
+  visitor-specific proxy coverage while keeping public launch/PNG routes public,
+  domain getUser checks authoritative and refreshed responses private/no-store.
+- `readLaunchJSON` calls request.text() before checking a 16,000-character limit.
+  An oversized stream is already buffered when rejected. Bound bytes while reading,
+  cancel excessive input, reject malformed encoding/JSON safely, and retain normal
+  launch validation and origin/ownership checks.
+- Statement/lock wait bounds are not configured explicitly. A client abort does
+  not itself establish SQL cancellation. Investigate actual transaction timings and
+  recovery before choosing production timeout values.
+
+## Proposed benchmark environment — awaiting approval
+
+Preferred topology: a new, benchmark-only Supabase project, separate from the
+project in ignored `.env.local`, and a separate production-mode Next.js instance
+on `http://localhost:3200`. Existing development/production data is excluded.
+Docker and k6 are not currently on PATH. A local Supabase Docker stack is an
+alternative if the user chooses to provision it.
+
+Before any seed/load operation, record and explicitly approve the actual app
+origin, Supabase project identity/database, fixture budget, allowed account
+provisioning/cleanup, scenario limits and stop conditions. Credentials belong only
+in an ignored benchmark environment file, never chat, logs or reports. Confirm
+provider quotas and authentication provisioning limits before fixture creation.
+Use real confirmed test sessions through the existing SSR mechanism; no auth stub,
+privileged browser credential or benchmark-only production endpoint is introduced.
+
+Preparation/authentication runs outside timing. Every fresh join uses a distinct
+verified visitor/drop pair; duplicate retries cannot masquerade as throughput.
+Initial proposal needs up to 2,000 distinct prepared visitor sessions plus an
+organizer, with fresh uniquely scoped launches per run. Exact provisioning and
+workload budgets remain subject to target approval. Cron state, TTL, capacities,
+pool size, app build and dataset must be recorded and held constant for comparisons.
+All cleanup binds only run-created identifiers; no database reset/truncate.
+
+| Scenario | Initial bounded proposal | Evidence |
+| --- | --- | --- |
+| Sequential joins | One VU, 100 fresh joins, maximum three minutes. | Server-assigned order, 201 count, latency and persisted entries. |
+| Sustained joins | 1,000 iterations/minute for two minutes; 50 preallocated, maximum 100 VUs; one new join per iteration. | Achieved unique joins/minute, dropped iterations, RPS, latency and errors. |
+| Burst joins | 100 VUs, one distinct join each, maximum one minute. | Hot-drop lock contention, unique positions and no overselling. |
+| Concurrent admission | Ten organizer VUs call the existing idempotent publish/resume path against seeded waiting entries; bounded request/iteration budget. | Actual offers created per elapsed time from database deltas, separately from HTTP throughput. |
+| Claim retries | Twenty VUs retry one valid recipient offer with a fixed request budget. | One created claim, identical proof on retries, no duplicates/overselling. |
+| Status polling | 100 existing visitors for one minute, ten-second polling interval. | GET latency/errors and persistence across waiting/offered/confirmed cohorts. |
+
+Run a small smoke first after approval, then one scenario at a time. Fresh fixtures
+are mandatory between repetitions. Baseline/optimized runs use the same hardware,
+build mode, provider settings, fixtures, seed policy, load schedule, concurrency,
+duration, Cron state and instrumentation. Repeat each measured workload and retain
+raw summaries; results from different environments are not comparable.
+
+The sustained profile uses k6's [constant-arrival-rate executor](https://grafana.com/docs/k6/latest/using-k6/scenarios/executors/constant-arrival-rate/).
+Insufficient VUs/dropped iterations mean the requested rate was not achieved; a
+configured 1,000/minute target is never reported as measured throughput by itself.
+
+## Measurement and optimization policy
+
+Record RPS, p50/p95/p99 request latency, HTTP and application error rates, successful
+new joins vs retries, actual admission throughput and persisted correctness checks.
+Use operation tags without participant IDs, cookies, tokens or full sensitive URLs.
+Disable request/response dumps; fixture/session files and raw private artifacts stay
+ignored. Preserve failures and diagnostics without leaking credentials.
+
+Sample scoped database activity/wait events and blockers; capture counter deltas
+and supported query statistics without resetting global counters. Use safe SELECT
+EXPLAIN/BUFFERS measurements only on the approved isolated dataset. Relevant views
+are documented by [PostgreSQL monitoring](https://www.postgresql.org/docs/17/monitoring.html).
+Hosted database CPU/memory is reported only if observable through authorized
+provider metrics. Measure app process CPU/RSS and generator resource use separately
+where possible; a shared Windows host adds measurement interference that must be
+reported. Mark unavailable measurements as unavailable.
+
+Hypotheses to measure: hot-drop serialization, five-connection pool saturation,
+join/status database round trips, repeated counts/constraint triggers, waiting-ahead
+query plans, owner aggregate indexes and every status GET invoking processing.
+These are candidates, not established bottlenecks. No index, cache, pool-size or
+polling optimization is justified until an equivalent baseline comparison exists.
+Never cache private identity/proofs across visitors or weaken constraints/authorization.
+
+Product checks retain server-authoritative countdown/expiry, failed-response retry,
+offline/reconnection, session-expiry privacy, keyboard/a11y and desktop/mobile/320px
+coverage using the existing approved design. No redesign is planned.
+
+## Results and current boundary
+
+| Work | Status |
+| --- | --- |
+| Merge/main/Day 4 required CI | Independently verified passing; local main equals origin/main. |
+| Source and coverage audit | Completed; findings above are not performance measurements. |
+| Day 5 local baseline | Lint, TypeScript, 115 unit tests and production build passed; no hosted database fixtures or benchmarks executed. |
+| First Day 5 checkpoint CI | Pending push/verification; its exact SHA/run are reported separately. |
+| Benchmark target and load authorization | Awaiting user selection and explicit approval. |
+| k6 workloads / actual measurements | Not run; no performance numbers available. |
+| Optimizations / before-after comparison | None; awaiting measured bottlenecks. |
+
+Day 5 is in progress. Production hosting, provider delivery limits, public rate
+limiting/abuse protection, timeout policy and measurable resource headroom remain
+deployment risks to assess; this document does not claim deployment readiness.
