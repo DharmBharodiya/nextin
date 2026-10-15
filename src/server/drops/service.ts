@@ -6,6 +6,7 @@ import { getDatabase } from "@/server/db/client";
 import { drops } from "@/server/db/schema";
 import { launchSchema, type LaunchErrors, type Launch } from "@/lib/drops";
 import { queueCountFields, queueMetrics, type QueueCountRow } from "@/server/admission/stats";
+import { processAdmission } from "@/server/admission/processing";
 
 export class LaunchError extends Error {
   constructor(
@@ -131,14 +132,21 @@ export async function updateDrop(id: string, input: unknown) {
       throw new LaunchError(400, "Published URLs cannot change.", {
         slug: "Keep the published URL.",
       });
+    const inventory = await processAdmission(tx, id, false);
+    const occupied = current.capacity - inventory.available;
+    if (parsed.data.capacity < occupied)
+      throw new LaunchError(409, "Capacity cannot be lower than reserved and confirmed invitations.", {
+        capacity: `Keep capacity at ${occupied} or more while these invitations are occupied.`,
+      });
     const status = ["scheduled", "live"].includes(current.status)
-      ? sql`case when ${parsed.data.startsAt.toISOString()}::timestamptz > now() then 'scheduled'::drop_status else 'live'::drop_status end`
+      ? sql`case when ${parsed.data.startsAt.toISOString()}::timestamptz > clock_timestamp() then 'scheduled'::drop_status else 'live'::drop_status end`
       : current.status;
     const [updated] = await tx
       .update(drops)
       .set({ ...parsed.data, status })
       .where(filter)
       .returning(fields);
+    await processAdmission(tx, id);
     return serialize(updated);
   });
 }
@@ -157,16 +165,21 @@ export async function changeDropState(
       .for("update");
     if (!current) throw new LaunchError(404, "Launch not found.");
     if (current.status === "ended") {
-      if (action === "close") return serialize(current);
+      if (action === "close") {
+        await processAdmission(tx, id, false);
+        return serialize(current);
+      }
       throw new LaunchError(409, "An ended launch cannot resume.");
     }
     if (action !== "publish" && current.status === "draft")
       throw new LaunchError(409, "Publish your draft first.");
-    if (action === "publish" && ["scheduled", "live"].includes(current.status))
+    if (action === "publish" && ["scheduled", "live"].includes(current.status)) {
+      await processAdmission(tx, id);
       return serialize(current);
+    }
     const status =
       action === "publish"
-        ? sql`case when ${drops.startsAt} > now() then 'scheduled'::drop_status else 'live'::drop_status end`
+        ? sql`case when ${drops.startsAt} > clock_timestamp() then 'scheduled'::drop_status else 'live'::drop_status end`
         : action === "pause"
           ? "paused"
           : "ended";
@@ -175,6 +188,7 @@ export async function changeDropState(
       .set({ status })
       .where(filter)
       .returning(fields);
+    await processAdmission(tx, id, action === "publish");
     return serialize(updated);
   });
 }

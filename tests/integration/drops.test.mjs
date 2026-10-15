@@ -660,3 +660,42 @@ test("owner metrics use database deadlines consistently before and after expiry 
     await processAdmission(queueDatabase, id);
     assert.deepEqual(await getOwnedQueueStats(queueDatabase, id, ownerId), before);
   }, 1));
+
+test("positive capacity reduction cannot invalidate two concurrently confirmed invitations", { skip: !process.env.TEST_DATABASE_URL }, async () =>
+  queueFixture(async ({ id, slug }) => {
+    await client`update public.drops set capacity = 2 where id = ${id}`;
+    await joinQueueTransaction(queueDatabase, slug, ownerId);
+    await joinQueueTransaction(queueDatabase, slug, fixtureVisitors[0]);
+    await processAdmission(queueDatabase, id);
+    const offers = await client`select o.id, e.visitor_id from public.admission_offers o join public.queue_entries e on e.id = o.queue_entry_id where o.drop_id = ${id}`;
+    const confirmed = await Promise.all(offers.map(o => claimOfferTransaction(queueDatabase, o.id, o.visitor_id)));
+    assert.equal(new Set(confirmed.map(c => c.claim.id)).size, 2);
+    await assert.rejects(client.begin(async tx => {
+      await tx`select id from public.drops where id = ${id} for update`;
+      await tx`update public.drops set capacity = 1 where id = ${id}`;
+    }), { code: "23514", constraint_name: "admission_capacity" });
+    const stats = await getOwnedQueueStats(queueDatabase, id, ownerId);
+    assert.equal(stats.confirmedClaims, 2);
+    assert.equal(stats.availableCapacity, 0);
+    assert.equal(stats.canJoin, false);
+    assert.equal((await client`select capacity from public.drops where id = ${id}`)[0].capacity, 2);
+  }));
+
+test("closing and claiming concurrently serialize without reversing a confirmed invitation", async () =>
+  admissionFixture(async ({ id, offerId }) => {
+    const [claim] = await Promise.all([
+      claimOfferTransaction(queueDatabase, offerId, ownerId).then(result => ({ result }), error => ({ status: error.status })),
+      client.begin(async tx => {
+        await tx`select id from public.drops where id = ${id} for update`;
+        await tx`update public.drops set status = 'ended' where id = ${id}`;
+        await tx`select public.nextin_process_admission(${id}, false)`;
+      }),
+    ]);
+    const stats = await getOwnedQueueStats(queueDatabase, id, ownerId);
+    assert.equal(stats.activeOffers, 0);
+    assert.equal(stats.confirmedClaims, claim.result ? 1 : 0);
+    assert.equal(stats.expiredOffers, claim.result ? 0 : 1);
+    if (claim.result) {
+      assert.deepEqual(await claimOfferTransaction(queueDatabase, offerId, ownerId), { ...claim.result, created: false });
+    } else assert.equal(claim.status, 409);
+  }));

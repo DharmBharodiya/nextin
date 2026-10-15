@@ -243,3 +243,23 @@ Validation passed lint, types, 110 unit tests, 35 live PostgreSQL tests (two
 disposable-CI-only cases skipped), production build, and all four desktop/mobile
 visitor/organizer journeys. Dashboard screenshots were reviewed, including 320px;
 axe reported no violations after the loading correction.
+
+## Organizer mutation safety
+
+Edits lock the verified owner's drop, clean overdue inventory without allocating,
+and reject capacity below active offers plus confirmed claims with an actionable
+409/capacity-field error. The database constraint remains the final guard and maps
+to the same safe conflict response. Valid edits then process available inventory
+inside that same transaction. Publish/resume allocates eligible waiting entries;
+pause preserves valid offers and expires overdue ones; close immediately expires
+all active offers. Repeated operations retain safe recovery and confirmed claims.
+State decisions use database wall time after acquiring the lock. Unit tests cover
+the owner-lock/error path; PostgreSQL tests race close against claim and reject
+positive capacity reduction below two concurrent confirmed claims in disposable CI.
+Live browsers exercise resume/pause, valid paused claiming, capacity edits and
+stored immediate close cleanup on only their uniquely identified test launches.
+
+Validation passed lint, types, 115 unit tests, 36 live PostgreSQL tests (three
+distinct-visitor cases reserved for disposable CI), production build and all 24
+desktop/mobile browser tests, including the existing authentication, launch builder,
+share studio, public-page/PNG and offline queue journeys.

@@ -31,7 +31,7 @@ test("visitor sees saved waiting, claims once, retains confirmation and cannot c
     if (result.error || !result.data.user?.email_confirmed_at) throw new Error("Confirmed test identity unavailable.");
     owner = result.data.user.id;
     await auth.auth.signOut({ scope: "local" });
-    for (const kind of ["waiting", "claim", "expiry"]) {
+    for (const kind of ["waiting", "claim", "expiry", "close"]) {
       const slug = `nextin-admission-test-${kind}-${randomUUID()}`;
       const [drop] = await database`insert into public.drops (owner_id,slug,title,description,capacity,starts_at,status,visual_theme,offer_ttl_seconds)
         values (${owner},${slug},'Nextin admission test','Temporary scoped browser admission fixture.',1,'2000-01-01',${kind === "waiting" ? "paused" : "live"},'minimal',${kind === "expiry" ? 3 : 300}) returning id`;
@@ -122,6 +122,39 @@ test("visitor sees saved waiting, claims once, retains confirmation and cannot c
     }
     await page.screenshot({ path: testInfo.outputPath("organizer-admission-narrow.png"), fullPage: true,
       mask: [page.locator(".organizer-email")], maskColor: "#FAFAF9" });
+    stage = "organizer resume, pause and claim preservation";
+    await page.goto(`/dashboard/drops/${created[0].id}`);
+    await page.getByRole("button", { name: "Resume launch" }).click();
+    await expect(page.getByRole("button", { name: "Pause launch" })).toBeVisible();
+    await expect(page.getByTestId("organizer-active-offers")).toHaveText("1");
+    await page.getByRole("button", { name: "Pause launch" }).click();
+    await expect(page.getByRole("button", { name: "Resume launch" })).toBeVisible();
+    const paused = await (await page.request.get(`/api/queue/${created[0].slug}`)).json();
+    expect(paused.queue.admission.offer.status).toBe("active");
+    expect((await page.request.post(`/api/offers/${paused.queue.admission.offer.id}/claim`,
+      { headers: { origin: new URL(page.url()).origin }, data: {} })).status()).toBe(201);
+    stage = "capacity edits and immediate close cleanup";
+    const joined = await page.request.post(`/api/queue/${created[3].slug}`,
+      { headers: { origin: new URL(page.url()).origin }, data: {} });
+    expect(joined.status()).toBe(201);
+    const closing = await joined.json();
+    const launch = (await (await page.request.get(`/api/drops/${created[3].id}`)).json()).drop;
+    for (const capacity of [2, 1]) {
+      const edited = await page.request.patch(`/api/drops/${created[3].id}`, {
+        headers: { origin: new URL(page.url()).origin }, data: {
+          title: launch.title, description: launch.description, slug: launch.slug,
+          startsAt: launch.startsAt, visualTheme: launch.visualTheme, capacity,
+        },
+      });
+      expect(edited.status()).toBe(200);
+      expect((await edited.json()).drop.capacity).toBe(capacity);
+    }
+    await page.goto(`/dashboard/drops/${created[3].id}`);
+    await page.getByRole("button", { name: "End launch" }).click();
+    await expect(page.getByTestId("organizer-expired-offers")).toHaveText("1");
+    await expect(page.getByTestId("organizer-active-offers")).toHaveText("0");
+    const [closed] = await database`select status from public.admission_offers where id = ${closing.queue.admission.offer.id}`;
+    expect(closed.status).toBe("expired");
     stage = "private offer session protection";
     await context.clearCookies();
     expect((await page.request.get(`/api/offers/${confirmation.claim.offerId}`)).status()).toBe(401);

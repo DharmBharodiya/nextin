@@ -17,6 +17,7 @@ vi.mock("@/lib/auth/identity", () => ({ getVerifiedOrganizer: identity }));
 vi.mock("@/server/db/client", () => ({ getDatabase: db }));
 import { createDrop } from "@/server/drops/service";
 import { POST } from "@/app/api/drops/route";
+import { handleLaunchRequest } from "@/server/http";
 const draft = {
   title: "Nextin test",
   description: "A test launch",
@@ -101,4 +102,14 @@ it("rejects cross-origin mutation and reports unique slugs safely", async () => 
     fieldErrors: { slug: "Choose another URL." },
   });
   expect(response.headers.get("cache-control")).toContain("no-store");
+});
+
+it("maps the database capacity guard to a safe actionable conflict", async () => {
+  const response = await handleLaunchRequest(async () => {
+    throw { cause: { code: "23514", constraint_name: "admission_capacity", detail: "private SQL diagnostic" } };
+  });
+  expect(response.status).toBe(409);
+  const body = await response.json();
+  expect(body.fieldErrors.capacity).toContain("occupied invitations");
+  expect(JSON.stringify(body)).not.toContain("private SQL diagnostic");
 });
