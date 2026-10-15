@@ -606,3 +606,30 @@ test("lazy status processing requires an existing visitor entry and snapshots pr
     if (fixtureVisitors.length)
       await assert.rejects(joinQueueTransaction(queueDatabase, slug, fixtureVisitors[0]), { status: 409 });
   }));
+
+test("admission allocation rejects stale-snapshot isolation and rolls back before a normal retry", async () =>
+  queueFixture(async ({ id, slug }) => {
+    await joinQueueTransaction(queueDatabase, slug, ownerId);
+    await assert.rejects(client.begin("isolation level repeatable read", async tx => {
+      await tx`select public.nextin_process_admission(${id}, true)`;
+    }), { code: "25001" });
+    assert.equal((await client`select id from public.admission_offers where drop_id = ${id}`).length, 0);
+    assert.equal((await getVisitorQueueSnapshot(queueDatabase, slug, ownerId)).entry.status, "waiting");
+    assert.equal((await processAdmission(queueDatabase, id)).created, 1);
+  }));
+
+test("unsupported claim and capacity-edit isolation cannot partially change admission state", async () =>
+  admissionFixture(async ({ id, offerId }) => {
+    for (const isolation of ["repeatable read", "serializable"]) {
+      await assert.rejects(client.begin(`isolation level ${isolation}`, async tx => {
+        await tx`select public.nextin_claim_offer(${offerId}, ${ownerId})`;
+      }), { code: "25001" });
+    }
+    assert.equal((await client`select id from public.claims where drop_id = ${id}`).length, 0);
+    assert.equal((await getVisitorOffer(queueDatabase, offerId, ownerId)).status, "active");
+    await assert.rejects(client.begin("isolation level repeatable read", async tx => {
+      await tx`update public.drops set capacity = 2 where id = ${id}`;
+    }), { code: "25001" });
+    assert.equal((await client`select capacity from public.drops where id = ${id}`)[0].capacity, 1);
+    assert.equal((await claimOfferTransaction(queueDatabase, offerId, ownerId)).created, true);
+  }));

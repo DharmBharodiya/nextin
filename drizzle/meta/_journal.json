@@ -57,6 +57,13 @@
       "when": 1792007598971,
       "tag": "0007_admission-scheduling",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1792041750108,
+      "tag": "0008_admission-isolation",
+      "breakpoints": true
     }
   ]
 }

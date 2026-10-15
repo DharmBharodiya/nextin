@@ -201,3 +201,22 @@ and its own ID, preserving a unique actual-content skip-link target. The browser
 test waits for the real launch heading before scanning the whole page and retains
 the zero-violations assertion. Safe stage diagnostics preserve useful failures
 without printing credentials. No accessibility rules or checks were disabled.
+
+The correction passed lint, types, production build and desktop/mobile public-page
+checks locally. Commit `f4a671a260c8c350c73bb5cf00e0333ca714bc59` passed the required
+validate job in [run 38686163694](https://github.com/DharmBharodiya/nextin/actions/runs/38686163694),
+independently verified through the authenticated API before feature work resumed.
+
+## Isolation guard migration review
+
+`0008_admission-isolation.sql` replaces only the existing insert-lock and deferred
+capacity-trigger functions. They reject writes outside READ COMMITTED with SQLSTATE
+25001, preserving the parent lock and occupied-inventory constraint. A repeatable
+snapshot must never silently miss a competing committed offer. Read-only snapshots
+are unaffected; application/Cron transactions use the verified READ COMMITTED
+database default. No tables, records, privileges or applied migration sources change.
+Real PostgreSQL tests cover allocation/claim rollback under repeatable read,
+serializable claim rejection, capacity-edit rollback and successful ordinary retries.
+
+Validation passed lint, types and 33 live PostgreSQL tests (two distinct-visitor
+cases are reserved for disposable CI). Nine applied checksums match; none pending.
