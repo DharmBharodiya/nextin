@@ -5,7 +5,7 @@ import { getVerifiedOrganizer } from "@/lib/auth/identity";
 import { getDatabase } from "@/server/db/client";
 import { drops } from "@/server/db/schema";
 import { launchSchema, type LaunchErrors, type Launch } from "@/lib/drops";
-import { queueCountFields } from "@/server/admission/stats";
+import { queueCountFields, queueMetrics, type QueueCountRow } from "@/server/admission/stats";
 
 export class LaunchError extends Error {
   constructor(
@@ -50,11 +50,12 @@ export async function listOwnDrops() {
 }
 
 const fieldsWithQueue = { ...fields, ...queueCountFields };
-function serializeWithQueue(row: Omit<Launch, "startsAt"> & {
-  startsAt: Date; queueTotal: number; queueWaiting: number; canJoin: boolean;
-}) {
-  const { queueTotal, queueWaiting, canJoin, ...drop } = row;
-  return { ...serialize(drop), queue: { total: queueTotal, waiting: queueWaiting }, canJoin };
+function serializeWithQueue(row: Omit<Launch, "startsAt"> & { startsAt: Date } & QueueCountRow) {
+  // Keep internal SQL aliases out of the launch DTO.
+  const { queueTotal, queueWaiting, queueActiveOffers, queueConfirmedClaims,
+    queueExpiredOffers, queueAvailableCapacity, canJoin, ...drop } = row;
+  return { ...serialize(drop), queue: queueMetrics({ queueTotal, queueWaiting,
+    queueActiveOffers, queueConfirmedClaims, queueExpiredOffers, queueAvailableCapacity, canJoin }), canJoin };
 }
 export async function listOwnDropsWithQueue() {
   const owner = await organizer();

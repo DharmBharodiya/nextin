@@ -6,8 +6,9 @@ export default function NewDropPage() {
   return (
     <Suspense
       fallback={
-        <main id="main-content" className="workspace container" role="status">
-          Loading launch builder…
+        <main id="launch-builder-loading" className="workspace container">
+          <Heading as="h1" variant="section">A new beginning</Heading>
+          <p role="status">Loading launch builder…</p>
         </main>
       }
     >

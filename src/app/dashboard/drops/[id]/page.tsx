@@ -15,8 +15,9 @@ export default function DropPage({
   return (
     <Suspense
       fallback={
-        <main id="main-content" className="workspace container" role="status">
-          Loading launch…
+        <main id="launch-management-loading" className="workspace container">
+          <Heading as="h1" variant="section">Your launch</Heading>
+          <p role="status">Loading launch…</p>
         </main>
       }
     >
@@ -50,14 +51,18 @@ async function Management({ params }: { params: Promise<{ id: string }> }) {
           <RefreshQueueCounts />
         </div>
         <dl className="queue-summary-facts">
-          <div><dt className="eyebrow">Total entries</dt><dd data-testid="organizer-queue-total">{drop.queue.total.toLocaleString("en")}</dd></div>
+          <div><dt className="eyebrow">Total joined</dt><dd data-testid="organizer-queue-total">{drop.queue.total.toLocaleString("en")}</dd></div>
           <div><dt className="eyebrow">Currently waiting</dt><dd data-testid="organizer-queue-waiting">{drop.queue.waiting.toLocaleString("en")}</dd></div>
-          <div><dt className="eyebrow">Queue eligibility</dt><dd>{drop.canJoin ? "Accepting entries" : drop.status === "scheduled" ? "Opens at launch time" : drop.status === "draft" ? "Private draft" : "New entries closed"}</dd></div>
+          <div><dt className="eyebrow">Active offers</dt><dd data-testid="organizer-active-offers">{drop.queue.activeOffers.toLocaleString("en")}</dd></div>
+          <div><dt className="eyebrow">Confirmed claims</dt><dd data-testid="organizer-confirmed-claims">{drop.queue.confirmedClaims.toLocaleString("en")}</dd></div>
+          <div><dt className="eyebrow">Expired offers</dt><dd data-testid="organizer-expired-offers">{drop.queue.expiredOffers.toLocaleString("en")}</dd></div>
+          <div><dt className="eyebrow">Available capacity</dt><dd data-testid="organizer-available-capacity">{drop.queue.availableCapacity.toLocaleString("en")}</dd></div>
         </dl>
+        <p className="field-help">{drop.canJoin ? "Accepting entries" : drop.status === "scheduled" ? "Opens at launch time" : drop.status === "draft" ? "Private draft" : "New entries closed"}. Available capacity excludes valid offers and confirmed claims; processing assigns it in queue order.</p>
       </section>
       <LaunchForm initial={drop} />
       <p className="workspace-note">
-        Invitation offers are not available yet. Joining a queue does not allocate an invitation.
+        Offers reserve an invitation until their deadline. Visitors must claim in time; confirmed invitations remain saved.
       </p>
     </main>
   );

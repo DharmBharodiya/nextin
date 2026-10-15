@@ -122,7 +122,10 @@ test("verified visitor joins once, keeps their place, and reconnects securely", 
     await expect(page.getByTestId("organizer-queue-waiting")).toHaveText("0");
     const ownerStats = await page.request.get(`/api/drops/${dropId}/queue`);
     expect(ownerStats.status()).toBe(200);
-    expect(await ownerStats.json()).toEqual({ stats: { total: 1, waiting: 0, status: "live", canJoin: true } });
+    expect(await ownerStats.json()).toEqual({ stats: { total: 1, waiting: 0, activeOffers: 1, confirmedClaims: 0, expiredOffers: 0, availableCapacity: 0, status: "live", canJoin: true } });
+    await expect(page.getByTestId("organizer-active-offers")).toHaveText("1");
+    await expect(page.getByTestId("organizer-confirmed-claims")).toHaveText("0");
+    await expect(page.getByTestId("organizer-available-capacity")).toHaveText("0");
     expect(ownerStats.headers()["cache-control"]).toContain("no-store");
     await page.getByRole("button", { name: "Refresh queue counts" }).click();
     await expect(page.getByTestId("organizer-queue-total")).toHaveText("1");

@@ -102,6 +102,26 @@ test("visitor sees saved waiting, claims once, retains confirmation and cannot c
     await page.setViewportSize({ width: 320, height: 700 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath("admission-expired-narrow.png"), fullPage: true });
+    stage = "authoritative organizer admission metrics";
+    for (const [index, confirmed, expired, available] of [[1, "1", "0", "0"], [2, "0", "1", "1"]] as const) {
+      await page.goto(`/dashboard/drops/${created[index].id}`);
+      await expect(page.getByTestId("organizer-queue-total")).toHaveText("1");
+      await expect(page.getByTestId("organizer-queue-waiting")).toHaveText("0");
+      await expect(page.getByTestId("organizer-active-offers")).toHaveText("0");
+      await expect(page.getByTestId("organizer-confirmed-claims")).toHaveText(confirmed);
+      await expect(page.getByTestId("organizer-expired-offers")).toHaveText(expired);
+      await expect(page.getByTestId("organizer-available-capacity")).toHaveText(available);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await expect(page.locator("#main-content")).toHaveCount(1);
+      const accessibility = await new AxeBuilder({ page }).analyze();
+      if (accessibility.violations.length) await testInfo.attach("organizer-accessibility", {
+        body: JSON.stringify(accessibility.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => ({ target: n.target, reason: n.failureSummary })) }))),
+        contentType: "application/json",
+      });
+      expect(accessibility.violations.map(v => v.id)).toEqual([]);
+    }
+    await page.screenshot({ path: testInfo.outputPath("organizer-admission-narrow.png"), fullPage: true,
+      mask: [page.locator(".organizer-email")], maskColor: "#FAFAF9" });
     stage = "private offer session protection";
     await context.clearCookies();
     expect((await page.request.get(`/api/offers/${confirmation.claim.offerId}`)).status()).toBe(401);

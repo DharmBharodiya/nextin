@@ -247,15 +247,15 @@ test("owner statistics count actual membership and refuse another owner's access
   queueFixture(async ({ id, slug }) => {
     assert.equal((await getOwnedQueueStats(queueDatabase, id, ownerId)).total, 0);
     await joinQueueTransaction(queueDatabase, slug, ownerId);
-    assert.deepEqual(await getOwnedQueueStats(queueDatabase, id, ownerId), { total: 1, waiting: 1, status: "live", canJoin: true });
+    assert.deepEqual(await getOwnedQueueStats(queueDatabase, id, ownerId), { total: 1, waiting: 1, activeOffers: 0, confirmedClaims: 0, expiredOffers: 0, availableCapacity: 1, status: "live", canJoin: true });
     await assert.rejects(getOwnedQueueStats(queueDatabase, id, randomUUID()), { status: 404 });
     await assert.rejects(getOwnedQueueStats(queueDatabase, "invalid-id", ownerId), { status: 404 });
     await client`update public.drops set status = 'paused' where id = ${id}`;
-    assert.deepEqual(await getOwnedQueueStats(queueDatabase, id, ownerId), { total: 1, waiting: 1, status: "paused", canJoin: false });
+    assert.deepEqual(await getOwnedQueueStats(queueDatabase, id, ownerId), { total: 1, waiting: 1, activeOffers: 0, confirmedClaims: 0, expiredOffers: 0, availableCapacity: 1, status: "paused", canJoin: false });
   }));
 test("only the organizer can query draft queue statistics", async () =>
   queueFixture(async ({ id }) => {
-    assert.deepEqual(await getOwnedQueueStats(queueDatabase, id, ownerId), { total: 0, waiting: 0, status: "draft", canJoin: false });
+    assert.deepEqual(await getOwnedQueueStats(queueDatabase, id, ownerId), { total: 0, waiting: 0, activeOffers: 0, confirmedClaims: 0, expiredOffers: 0, availableCapacity: 1, status: "draft", canJoin: false });
     await assert.rejects(getOwnedQueueStats(queueDatabase, id, randomUUID()), { status: 404 });
   }, "draft"));
 test("PostgreSQL enforces unique slugs and positive integer capacity", async () =>
@@ -633,3 +633,30 @@ test("unsupported claim and capacity-edit isolation cannot partially change admi
     assert.equal((await client`select capacity from public.drops where id = ${id}`)[0].capacity, 1);
     assert.equal((await claimOfferTransaction(queueDatabase, offerId, ownerId)).created, true);
   }));
+
+test("owner metrics count actual offers and durable claims through pause and close", async () =>
+  admissionFixture(async ({ id, offerId }) => {
+    assert.deepEqual(await getOwnedQueueStats(queueDatabase, id, ownerId), {
+      total: 1, waiting: 0, activeOffers: 1, confirmedClaims: 0, expiredOffers: 0, availableCapacity: 0, status: "live", canJoin: true,
+    });
+    await client`update public.drops set status = 'paused' where id = ${id}`;
+    assert.equal((await getOwnedQueueStats(queueDatabase, id, ownerId)).activeOffers, 1);
+    await claimOfferTransaction(queueDatabase, offerId, ownerId);
+    assert.deepEqual(await getOwnedQueueStats(queueDatabase, id, ownerId), {
+      total: 1, waiting: 0, activeOffers: 0, confirmedClaims: 1, expiredOffers: 0, availableCapacity: 0, status: "paused", canJoin: false,
+    });
+    await client`update public.drops set status = 'ended' where id = ${id}`;
+    const ended = await getOwnedQueueStats(queueDatabase, id, ownerId);
+    assert.equal(ended.confirmedClaims, 1);
+    assert.equal(ended.availableCapacity, 0);
+    assert.equal(ended.expiredOffers, 0);
+  }));
+
+test("owner metrics use database deadlines consistently before and after expiry cleanup", async () =>
+  admissionFixture(async ({ id }) => {
+    await client`select pg_sleep(1.05)`;
+    const before = await getOwnedQueueStats(queueDatabase, id, ownerId);
+    assert.deepEqual(before, { total: 1, waiting: 0, activeOffers: 0, confirmedClaims: 0, expiredOffers: 1, availableCapacity: 1, status: "live", canJoin: true });
+    await processAdmission(queueDatabase, id);
+    assert.deepEqual(await getOwnedQueueStats(queueDatabase, id, ownerId), before);
+  }, 1));

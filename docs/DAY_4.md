@@ -220,3 +220,26 @@ serializable claim rejection, capacity-edit rollback and successful ordinary ret
 
 Validation passed lint, types and 33 live PostgreSQL tests (two distinct-visitor
 cases are reserved for disposable CI). Nine applied checksums match; none pending.
+
+## Organizer admission metrics
+
+Owner-authorized list, management and stats reads include total joined, waiting,
+active offers, confirmed claims, expired offers and available capacity in the same
+SQL snapshot as launch facts. Active means unexpired and not ended; overdue or
+ended active rows count as expired even before cleanup. Available is capacity minus
+valid offers and durable claims, floored at zero; assigning that inventory still
+requires the locked processor, which cleans overdue rows first. No claim is reversed.
+Indexed correlated subqueries explicitly qualify the outer drop ID and status.
+Other owners receive 404, private responses are no-store, and public projections
+remain unchanged. The existing divided dashboard rows and responsive facts show
+the actual values, with refresh/loading/error behavior and no fabricated counters.
+
+The new live journey also exposed the same invalid-main-role and missing-heading
+loading semantics in the legacy workspace boundary. Dashboard loading fallbacks
+now use native main landmarks, headings, status paragraphs and distinct IDs; the
+resolved UI keeps its unique content target. Full-page axe assertions are retained.
+
+Validation passed lint, types, 110 unit tests, 35 live PostgreSQL tests (two
+disposable-CI-only cases skipped), production build, and all four desktop/mobile
+visitor/organizer journeys. Dashboard screenshots were reviewed, including 320px;
+axe reported no violations after the loading correction.
