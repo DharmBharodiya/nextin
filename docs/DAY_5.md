@@ -175,3 +175,21 @@ No load or hosted fixture provisioning was required for this correction.
 Local validation passed lint, TypeScript, all 66 focused auth/queue/claim unit
 cases and the production build. Existing authorization and cookie/header tests
 remain intact. Required exact-commit CI is reported after push.
+
+Visitor refresh commit `fd095ed40798aef67a35adb3b5361cd2de52879c` passed
+[38783185334](https://github.com/DharmBharodiya/nextin/actions/runs/38783185334),
+independently verified before the next checkpoint.
+
+## Bounded launch JSON checkpoint
+
+Launch bodies now enforce 16,000 actual UTF-8 bytes while reading, cancel excessive
+streams before retaining the full body, decode valid multibyte boundaries and reject
+malformed encoding/JSON or transport errors with safe 400 messages. Declared content
+length is not trusted. The maximum valid launch fields still fit within this bound;
+Zod field rules, verified ownership and mutation-Origin checks are unchanged.
+Focused tests exercise early cancellation, byte/character differences, exact limits,
+malformed input, failed streams, lock release and private sanitized errors.
+
+Local lint, TypeScript, production build and all 143 unit tests passed. An earlier
+unit-test process exited without a diagnostic; the verbose full rerun passed all
+15 files. That unsuccessful invocation is not counted as a passing check.

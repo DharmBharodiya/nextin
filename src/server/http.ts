@@ -12,13 +12,33 @@ export function verifyMutationOrigin(request: Request) {
     throw new LaunchError(403, "Open Nextin and try again.");
 }
 export async function readLaunchJSON(request: Request) {
-  const raw = await request.text();
-  if (raw.length > 16000)
-    throw new LaunchError(400, "Launch details are too long.");
+  const reader = request.body?.getReader();
+  if (!reader) throw new LaunchError(400, "Invalid launch details.");
+  const chunks: Uint8Array[] = [];
+  let length = 0;
   try {
-    return JSON.parse(raw) as unknown;
-  } catch {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      length += chunk.value.byteLength;
+      if (length > 16000) {
+        await reader.cancel();
+        throw new LaunchError(400, "Launch details are too long.");
+      }
+      chunks.push(chunk.value);
+    }
+    const bytes = new Uint8Array(length);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.length;
+    }
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as unknown;
+  } catch (error) {
+    if (error instanceof LaunchError) throw error;
     throw new LaunchError(400, "Invalid launch details.");
+  } finally {
+    reader.releaseLock();
   }
 }
 export async function handleLaunchRequest(run: () => Promise<Response>) {
