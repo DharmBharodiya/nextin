@@ -10,8 +10,9 @@ export default function SharePage(props: Props) {
   return (
     <Suspense
       fallback={
-        <main id="main-content" className="workspace container" role="status">
-          Loading share studio…
+        <main id="share-studio-loading" className="workspace container">
+          <Heading as="h1" variant="section">Your share studio</Heading>
+          <p role="status">Loading share studio…</p>
         </main>
       }
     >

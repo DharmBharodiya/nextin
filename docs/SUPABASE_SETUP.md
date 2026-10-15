@@ -38,6 +38,26 @@ Confirm whether the chosen project is empty or contains existing tables before a
 
 Migrations must be version controlled and applied from the CLI only after configuration and target authorization. Do not use untracked dashboard SQL edits as the schema source of truth. Never run integration-test fixture setup or cleanup against the application's live database.
 
+## Admission scheduling
+
+After reviewed Day 4 migrations and visitor UI verification, enable Dashboard →
+Integrations → Cron (`pg_cron`). Review and install `nextin-admission`, schedule
+`* * * * *`, command `select public.nextin_admission_tick()`:
+
+```sh
+npm run cron:install
+npm run cron:status
+```
+
+The install command updates only the named job owned by the connected database
+role; it never enables an extension. Verify `active`, `expectedCommand` and a
+`succeeded` execution. No HTTP scheduler credential is required. The configured
+development project and offline expiry have been verified; production requires
+its own reviewed installation. Keep the database default READ COMMITTED; admission
+writes under other isolation fail closed. Default offer TTL is 300 seconds, bounded
+per drop to 1–3600, affecting new offers only. See [Day 4](DAY_4.md) for timing,
+recovery, scope-safe tests and limitations.
+
 ## Deployment
 
 Add the actual variables to Vercel environment settings. Keep the database URL server-side, set `APP_URL` to the deployment's actual HTTPS origin, and align Supabase Site URL/redirect settings. Do not invent a production hostname. Local builds without credentials may render a configuration-unavailable sign-in state; that is not a working authenticated deployment.

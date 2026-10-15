@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { requireOrganizer } from "@/lib/auth/identity";
 import { LogoutButton } from "@/components/auth/logout-button";
+import { Heading } from "@/components/ui/typography";
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default function DashboardLayout({
   children,
@@ -13,12 +14,12 @@ export default function DashboardLayout({
     <Suspense
       fallback={
         <main
-          id="main-content"
+          id="workspace-loading"
           className="app-shell placeholder"
           data-theme="light"
-          role="status"
         >
-          Loading your workspace…
+          <Heading as="h1" variant="section">Your workspace</Heading>
+          <p role="status">Loading your workspace…</p>
         </main>
       }
     >

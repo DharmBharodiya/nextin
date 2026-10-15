@@ -7,6 +7,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/identity", () => ({ getVerifiedVisitor: visitor, getVerifiedOrganizer: organizer }));
 vi.mock("@/server/admission/stats", () => ({ queueCountFields: {}, getOwnedQueueStats: ownedStats }));
 vi.mock("@/server/db/client", () => ({ getDatabase: database }));
+vi.mock("@/server/admission/processing", () => ({ processForVisitor: vi.fn() }));
 vi.mock("@/server/admission/queue", async (original) => ({
   ...(await original<typeof import("@/server/admission/queue")>()),
   joinQueueTransaction: join, getVisitorQueueSnapshot: snapshot, getPublishedQueueStats: stats,
@@ -29,7 +30,7 @@ beforeEach(() => {
   vi.stubEnv("APP_URL", "http://localhost:3000");
   visitor.mockResolvedValue({ id: "server-verified-visitor" });
   organizer.mockResolvedValue({ id: "server-verified-owner" });
-  ownedStats.mockResolvedValue({ total: 4, waiting: 4, canJoin: true, status: "live" });
+  ownedStats.mockResolvedValue({ total: 4, waiting: 1, activeOffers: 1, confirmedClaims: 1, expiredOffers: 1, availableCapacity: 2, canJoin: true, status: "live" });
   join.mockResolvedValue({ created: true, entry: queue.entry });
   snapshot.mockResolvedValue(queue);
   stats.mockResolvedValue({ slug: "test-launch", total: 4, waiting: 4, canJoin: true, status: "live" });
@@ -105,6 +106,7 @@ it("owner statistics bind the server's identity and protect access and cache hea
   const response = await GET_OWNER_STATS(new Request(url), params);
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toContain("no-store");
+  expect(await response.json()).toEqual({ stats: { total: 4, waiting: 1, activeOffers: 1, confirmedClaims: 1, expiredOffers: 1, availableCapacity: 2, canJoin: true, status: "live" } });
   expect(ownedStats).toHaveBeenCalledWith({ fixture: true }, "a0000000-0000-4000-8000-000000000001", "server-verified-owner");
   ownedStats.mockRejectedValue(new QueueError(404, "launch_not_found", "Launch not found."));
   expect((await GET_OWNER_STATS(new Request(url), params)).status).toBe(404);

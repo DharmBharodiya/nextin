@@ -21,3 +21,10 @@ invented counters, progress percentages, or estimated waits.
 Waiting rooms emphasize the real immutable assigned number. Actual waiting-ahead
 and join time use quiet divided rows. Loading, failed updates, offline connections,
 expired sessions, and launch closures must remain readable and actionable.
+
+Admission reuses the flat layout: a prominent native claim button, monospaced
+deadline countdown and durable confirmation reference, followed by quiet help text.
+Only server responses establish expiry or confirmation. Organizer metrics use six
+facts in the existing divided grid (three columns on desktop, two on small screens).
+Loading boundaries retain native main landmarks, headings and distinct IDs; status
+belongs on a paragraph. Preserve the unique resolved main-content target.

@@ -109,8 +109,8 @@ export default function Home() {
           ))}
         </ol>
         <p className="process-note">
-          Verified queues now keep your place. Invitation offers and claims
-          are not available yet.
+          Verified queues now keep your place. Timed offers and confirmed
+          invitations are ready to try.
         </p>
       </section>
 

@@ -29,6 +29,41 @@
       "when": 1791822467981,
       "tag": "0003_true_doctor_faustus",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1792002307798,
+      "tag": "0004_wooden_mentor",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792003147009,
+      "tag": "0005_admission-processing",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792004978182,
+      "tag": "0006_idempotent-claims",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1792007598971,
+      "tag": "0007_admission-scheduling",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1792041750108,
+      "tag": "0008_admission-isolation",
+      "breakpoints": true
     }
   ]
 }

@@ -70,3 +70,65 @@ it("does not replace a saved number with malformed server data", async () => {
   await waitFor(() => expect(screen.getByRole("alert")).toBeVisible());
   expect(screen.getByTestId("queue-number")).toHaveTextContent("#42");
 });
+
+const offerId = "a0000000-0000-4000-8000-000000000002";
+const claim = { id: "a0000000-0000-4000-8000-000000000003", offerId, referenceCode: "a0000000-0000-4000-8000-000000000004", confirmedAt: "2026-10-14T12:00:00.000Z" };
+const offered: QueueSnapshot = { ...joined, entry: { ...joined.entry!, status: "offered" },
+  admission: { serverNow: "2026-10-14T12:00:00.000Z", soldOut: false, offer: { id: offerId, status: "active", expiresAt: "2026-10-14T12:05:00.000Z" }, claim: null } };
+const confirmed: QueueSnapshot = { ...offered, canJoin: false, entry: { ...offered.entry!, status: "confirmed" },
+  admission: { ...offered.admission!, soldOut: true, offer: { ...offered.admission!.offer!, status: "claimed" }, claim } };
+it("claims the recipient's current offer with an empty body and saves the real reference", async () => {
+  fetchQueue.mockResolvedValue(response(offered));
+  render(<WaitingRoom initial={offered} />);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Claim invitation" })).toBeEnabled());
+  fetchQueue.mockImplementation((url: string) => url.includes("/claim")
+    ? { ok: true, status: 201, json: async () => ({ claim, created: true }) } : response(confirmed));
+  fireEvent.click(screen.getByRole("button", { name: "Claim invitation" }));
+  await waitFor(() => expect(screen.getByTestId("claim-reference")).toHaveTextContent(claim.referenceCode));
+  expect(fetchQueue.mock.calls.find(call => call[0].includes("/claim"))?.[1]).toMatchObject({ method: "POST", body: "{}", credentials: "same-origin" });
+  expect(screen.getByRole("heading", { name: "Invitation confirmed." })).toBeVisible();
+});
+it("shows the database deadline as a visual countdown without inventing progress", async () => {
+  fetchQueue.mockResolvedValue(response(offered));
+  render(<WaitingRoom initial={offered} />);
+  expect(screen.getByTestId("offer-countdown")).toHaveTextContent("5:00");
+  expect(screen.getByText("The server verifies the deadline when you claim.")).toBeVisible();
+});
+it("expired offers retain their number without a claim action", () => {
+  render(<WaitingRoom initial={{ ...offered, entry: { ...offered.entry!, status: "expired" }, admission: { ...offered.admission!, offer: { ...offered.admission!.offer!, status: "expired" } } }} />);
+  expect(screen.getByRole("heading", { name: "Your offer expired." })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Claim invitation" })).toBeNull();
+  expect(screen.getByTestId("queue-number")).toHaveTextContent("#42");
+});
+it("sold-out launches cannot create new entries and expose no invented reference", () => {
+  render(<WaitingRoom initial={{ ...initial, canJoin: false, admission: { ...offered.admission!, soldOut: true, offer: null, claim: null } }} />);
+  expect(screen.getByRole("heading", { name: "This launch is sold out." })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Join the queue" })).toBeDisabled();
+  expect(screen.queryByTestId("claim-reference")).toBeNull();
+});
+it("expired sessions also hide persistent confirmation references", async () => {
+  fetchQueue.mockResolvedValue(response(initial, 401));
+  render(<WaitingRoom initial={confirmed} />);
+  await waitFor(() => expect(screen.getByRole("link", { name: "Sign in again" })).toBeVisible());
+  expect(screen.queryByTestId("claim-reference")).toBeNull();
+});
+it("failed claims keep the saved entry and provide recovery without false confirmation", async () => {
+  fetchQueue.mockResolvedValue(response(offered));
+  render(<WaitingRoom initial={offered} />);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Claim invitation" })).toBeEnabled());
+  fetchQueue.mockResolvedValue({ ok: false, status: 503 });
+  fireEvent.click(screen.getByRole("button", { name: "Claim invitation" }));
+  await waitFor(() => expect(screen.getByRole("alert")).toBeVisible());
+  expect(screen.queryByTestId("claim-reference")).toBeNull();
+  expect(screen.getByTestId("queue-number")).toHaveTextContent("#42");
+});
+it("background refreshes do not pretend a claim is in progress", async () => {
+  let finish!: (value: ReturnType<typeof response>) => void;
+  fetchQueue.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  render(<WaitingRoom initial={offered} />);
+  await waitFor(() => expect(fetchQueue).toHaveBeenCalledOnce());
+  expect(screen.getByRole("button", { name: "Claim invitation" })).toBeDisabled();
+  expect(document.querySelector("main")).toHaveAttribute("aria-busy", "false");
+  expect(screen.queryByRole("button", { name: "Confirming your invitation…" })).toBeNull();
+  await act(async () => finish(response(offered)));
+});

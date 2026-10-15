@@ -1,0 +1,704 @@
+{
+  "id": "fdac91df-ba24-4dee-8716-9f8a988bb01c",
+  "prevId": "3ba88a04-ceb6-418d-b533-5e4e839a1baf",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.admission_offers": {
+      "name": "admission_offers",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "drop_id": {
+          "name": "drop_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "queue_entry_id": {
+          "name": "queue_entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "offer_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "claimed_at": {
+          "name": "claimed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "offers_one_active_entry_idx": {
+          "name": "offers_one_active_entry_idx",
+          "columns": [
+            {
+              "expression": "queue_entry_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"admission_offers\".\"status\" = 'active'",
+          "concurrently": false
+        },
+        "offers_drop_status_expiry_idx": {
+          "name": "offers_drop_status_expiry_idx",
+          "columns": [
+            {
+              "expression": "drop_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "admission_offers_drop_id_drops_id_fk": {
+          "name": "admission_offers_drop_id_drops_id_fk",
+          "tableFrom": "admission_offers",
+          "columnsFrom": [
+            "drop_id"
+          ],
+          "tableTo": "drops",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "offers_entry_drop_fk": {
+          "name": "offers_entry_drop_fk",
+          "tableFrom": "admission_offers",
+          "columnsFrom": [
+            "queue_entry_id",
+            "drop_id"
+          ],
+          "tableTo": "queue_entries",
+          "columnsTo": [
+            "id",
+            "drop_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "offers_id_entry_drop_unique": {
+          "name": "offers_id_entry_drop_unique",
+          "columns": [
+            "id",
+            "queue_entry_id",
+            "drop_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "offers_visitor_read": {
+          "name": "offers_visitor_read",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "exists (select 1 from public.queue_entries e where e.id = \"admission_offers\".\"queue_entry_id\" and e.visitor_id = (select auth.uid()))"
+        }
+      },
+      "checkConstraints": {
+        "offers_finite_times": {
+          "name": "offers_finite_times",
+          "value": "isfinite(\"admission_offers\".\"created_at\") and isfinite(\"admission_offers\".\"expires_at\") and \"admission_offers\".\"expires_at\" > \"admission_offers\".\"created_at\""
+        },
+        "offers_claimed_time": {
+          "name": "offers_claimed_time",
+          "value": "(\"admission_offers\".\"status\" = 'claimed' and \"admission_offers\".\"claimed_at\" is not null and \"admission_offers\".\"claimed_at\" >= \"admission_offers\".\"created_at\" and \"admission_offers\".\"claimed_at\" < \"admission_offers\".\"expires_at\") or (\"admission_offers\".\"status\" <> 'claimed' and \"admission_offers\".\"claimed_at\" is null)"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.claims": {
+      "name": "claims",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "drop_id": {
+          "name": "drop_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "queue_entry_id": {
+          "name": "queue_entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "offer_id": {
+          "name": "offer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confirmed_at": {
+          "name": "confirmed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "reference_code": {
+          "name": "reference_code",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        }
+      },
+      "indexes": {
+        "claims_drop_confirmed_idx": {
+          "name": "claims_drop_confirmed_idx",
+          "columns": [
+            {
+              "expression": "drop_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "confirmed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "claims_drop_id_drops_id_fk": {
+          "name": "claims_drop_id_drops_id_fk",
+          "tableFrom": "claims",
+          "columnsFrom": [
+            "drop_id"
+          ],
+          "tableTo": "drops",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "claims_offer_entry_drop_fk": {
+          "name": "claims_offer_entry_drop_fk",
+          "tableFrom": "claims",
+          "columnsFrom": [
+            "offer_id",
+            "queue_entry_id",
+            "drop_id"
+          ],
+          "tableTo": "admission_offers",
+          "columnsTo": [
+            "id",
+            "queue_entry_id",
+            "drop_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "claims_queue_entry_id_unique": {
+          "name": "claims_queue_entry_id_unique",
+          "columns": [
+            "queue_entry_id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "claims_offer_id_unique": {
+          "name": "claims_offer_id_unique",
+          "columns": [
+            "offer_id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "claims_reference_code_unique": {
+          "name": "claims_reference_code_unique",
+          "columns": [
+            "reference_code"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "claims_visitor_read": {
+          "name": "claims_visitor_read",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "exists (select 1 from public.queue_entries e where e.id = \"claims\".\"queue_entry_id\" and e.visitor_id = (select auth.uid()))"
+        }
+      },
+      "checkConstraints": {
+        "claims_time_finite": {
+          "name": "claims_time_finite",
+          "value": "isfinite(\"claims\".\"confirmed_at\")"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.drops": {
+      "name": "drops",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "capacity": {
+          "name": "capacity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "next_entry_number": {
+          "name": "next_entry_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "offer_ttl_seconds": {
+          "name": "offer_ttl_seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 300
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "drop_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "visual_theme": {
+          "name": "visual_theme",
+          "type": "visual_theme",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'minimal'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "drops_owner_created_idx": {
+          "name": "drops_owner_created_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "drops_owner_id_users_id_fk": {
+          "name": "drops_owner_id_users_id_fk",
+          "tableFrom": "drops",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "schemaTo": "auth",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "drops_slug_unique": {
+          "name": "drops_slug_unique",
+          "columns": [
+            "slug"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "drops_owner_access": {
+          "name": "drops_owner_access",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(select auth.uid()) = \"drops\".\"owner_id\"",
+          "withCheck": "(select auth.uid()) = \"drops\".\"owner_id\""
+        }
+      },
+      "checkConstraints": {
+        "drops_capacity_positive": {
+          "name": "drops_capacity_positive",
+          "value": "\"drops\".\"capacity\" > 0"
+        },
+        "drops_next_entry_positive": {
+          "name": "drops_next_entry_positive",
+          "value": "\"drops\".\"next_entry_number\" > 0"
+        },
+        "drops_offer_ttl_valid": {
+          "name": "drops_offer_ttl_valid",
+          "value": "\"drops\".\"offer_ttl_seconds\" between 1 and 3600"
+        },
+        "drops_slug_format": {
+          "name": "drops_slug_format",
+          "value": "\"drops\".\"slug\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'"
+        },
+        "drops_title_nonempty": {
+          "name": "drops_title_nonempty",
+          "value": "length(btrim(\"drops\".\"title\")) > 0"
+        },
+        "drops_description_length": {
+          "name": "drops_description_length",
+          "value": "length(\"drops\".\"description\") <= 2000"
+        },
+        "drops_start_finite": {
+          "name": "drops_start_finite",
+          "value": "isfinite(\"drops\".\"starts_at\")"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.queue_entries": {
+      "name": "queue_entries",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "drop_id": {
+          "name": "drop_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "visitor_id": {
+          "name": "visitor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entry_number": {
+          "name": "entry_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "queue_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'waiting'"
+        },
+        "joined_at": {
+          "name": "joined_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "queue_entries_drop_status_number_idx": {
+          "name": "queue_entries_drop_status_number_idx",
+          "columns": [
+            {
+              "expression": "drop_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entry_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "queue_entries_drop_id_drops_id_fk": {
+          "name": "queue_entries_drop_id_drops_id_fk",
+          "tableFrom": "queue_entries",
+          "columnsFrom": [
+            "drop_id"
+          ],
+          "tableTo": "drops",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "queue_entries_visitor_id_users_id_fk": {
+          "name": "queue_entries_visitor_id_users_id_fk",
+          "tableFrom": "queue_entries",
+          "columnsFrom": [
+            "visitor_id"
+          ],
+          "tableTo": "users",
+          "schemaTo": "auth",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "queue_entries_drop_visitor_unique": {
+          "name": "queue_entries_drop_visitor_unique",
+          "columns": [
+            "drop_id",
+            "visitor_id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "queue_entries_drop_number_unique": {
+          "name": "queue_entries_drop_number_unique",
+          "columns": [
+            "drop_id",
+            "entry_number"
+          ],
+          "nullsNotDistinct": false
+        },
+        "queue_entries_id_drop_unique": {
+          "name": "queue_entries_id_drop_unique",
+          "columns": [
+            "id",
+            "drop_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "queue_entries_visitor_read": {
+          "name": "queue_entries_visitor_read",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(select auth.uid()) = \"queue_entries\".\"visitor_id\""
+        }
+      },
+      "checkConstraints": {
+        "queue_entries_number_positive": {
+          "name": "queue_entries_number_positive",
+          "value": "\"queue_entries\".\"entry_number\" > 0"
+        }
+      },
+      "isRLSEnabled": true
+    }
+  },
+  "enums": {
+    "public.drop_status": {
+      "name": "drop_status",
+      "schema": "public",
+      "values": [
+        "draft",
+        "scheduled",
+        "live",
+        "paused",
+        "ended"
+      ]
+    },
+    "public.offer_status": {
+      "name": "offer_status",
+      "schema": "public",
+      "values": [
+        "active",
+        "claimed",
+        "expired"
+      ]
+    },
+    "public.queue_status": {
+      "name": "queue_status",
+      "schema": "public",
+      "values": [
+        "waiting",
+        "offered",
+        "confirmed",
+        "expired"
+      ]
+    },
+    "public.visual_theme": {
+      "name": "visual_theme",
+      "schema": "public",
+      "values": [
+        "minimal",
+        "editorial",
+        "poster"
+      ]
+    }
+  },
+  "schemas": {},
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

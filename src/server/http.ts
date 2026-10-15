@@ -33,6 +33,11 @@ export async function handleLaunchRequest(run: () => Promise<Response>) {
     const code =
       (error as { code?: string; cause?: { code?: string } })?.cause?.code ||
       (error as { code?: string })?.code;
+    const constraint = (error as { constraint_name?: string; cause?: { constraint_name?: string } })?.cause?.constraint_name
+      || (error as { constraint_name?: string })?.constraint_name;
+    if (code === "23514" && constraint === "admission_capacity")
+      return privateJSON({ error: "Capacity cannot be lower than reserved and confirmed invitations.",
+        fieldErrors: { capacity: "Refresh the launch and keep its occupied invitations covered." } }, 409);
     if (code === "23505")
       return privateJSON(
         {

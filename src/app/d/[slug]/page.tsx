@@ -7,6 +7,7 @@ import { getAppOrigin } from "@/server/config";
 import { formatLaunchDate } from "@/lib/drops";
 import { Countdown } from "@/components/drops/countdown";
 import { ButtonLink } from "@/components/ui/button";
+import { Heading } from "@/components/ui/typography";
 type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const drop = await getPublicDrop((await params).slug);
@@ -46,8 +47,9 @@ export default function PublicDropPage(props: Props) {
   return (
     <Suspense
       fallback={
-        <main id="main-content" className="workspace container" role="status">
-          Loading launch…
+        <main id="public-launch-loading" className="workspace container">
+          <Heading as="h1" variant="section">Your next launch</Heading>
+          <p role="status">Loading launch…</p>
         </main>
       }
     >
@@ -100,7 +102,7 @@ async function PublicLaunch({ params }: Props) {
         <div className="queue-preview">
           <ButtonLink href={`/d/${drop.slug}/status`}>Enter waiting room</ButtonLink>
           <p className="field-help">
-            Verify your email to keep one place in line. No invitations are being allocated yet.
+            Verify your email to keep one place in line. Offers are time-limited and require a successful claim.
           </p>
         </div>
       </main>

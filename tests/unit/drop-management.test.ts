@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { countdownParts } from "@/lib/countdown";
-const { identity, where, set, returning, rowLock, db, select } = vi.hoisted(
+const { identity, where, set, returning, rowLock, db, select, process } = vi.hoisted(
   () => {
     const rowLock = vi.fn();
     const where = vi.fn().mockImplementation(() => ({ for: rowLock }));
@@ -13,6 +13,7 @@ const { identity, where, set, returning, rowLock, db, select } = vi.hoisted(
     const tx = { select, update: () => ({ set }) };
     return {
       identity: vi.fn(),
+      process: vi.fn(),
       where,
       set,
       returning,
@@ -29,6 +30,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/identity", () => ({ getVerifiedOrganizer: identity }));
 vi.mock("@/server/db/client", () => ({ getDatabase: db }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
+vi.mock("@/server/admission/processing", () => ({ processAdmission: process }));
 import {
   changeDropState,
   updateDrop,
@@ -60,6 +62,7 @@ beforeEach(() => {
   identity.mockResolvedValue({ id: owner });
   rowLock.mockResolvedValue([drop]);
   returning.mockResolvedValue([drop]);
+  process.mockResolvedValue({ created: 0, expired: 0, available: 25 });
 });
 it("locks the verified owner's row before publishing and never trusts another owner", async () => {
   await changeDropState(id, "publish");
@@ -121,4 +124,26 @@ it("countdown is timezone-aware and never becomes negative", () => {
     countdownParts("2030-01-01T12:00:00Z", Date.parse("2030-01-02T12:00:00Z"))
       .total,
   ).toBe(0);
+});
+
+it("rejects capacity below occupied inventory under the owner lock before any edit", async () => {
+  rowLock.mockResolvedValue([{ ...drop, status: "live" }]);
+  process.mockResolvedValue({ created: 0, expired: 0, available: 23 });
+  await expect(updateDrop(id, { ...input, capacity: 1 })).rejects.toMatchObject({
+    status: 409, fieldErrors: { capacity: expect.stringContaining("2 or more") },
+  });
+  expect(rowLock).toHaveBeenCalledWith("update");
+  expect(process).toHaveBeenCalledWith(expect.anything(), id, false);
+  expect(set).not.toHaveBeenCalled();
+  process.mockResolvedValue({ created: 0, expired: 0, available: 24 });
+  await updateDrop(id, { ...input, capacity: 1 });
+  expect(set).toHaveBeenCalledWith(expect.objectContaining({ capacity: 1 }));
+  expect(process).toHaveBeenLastCalledWith(expect.anything(), id);
+});
+
+it.each(["pause", "close", "publish"] as const)("processes %s in the same owner-authorized transaction", async action => {
+  rowLock.mockResolvedValue([{ ...drop, status: action === "publish" ? "paused" : "live" }]);
+  await changeDropState(id, action);
+  expect(process).toHaveBeenCalledWith(expect.anything(), id, action === "publish");
+  expect(set.mock.invocationCallOrder[0]).toBeLessThan(process.mock.invocationCallOrder[0]);
 });

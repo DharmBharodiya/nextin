@@ -9,8 +9,9 @@ export default function DashboardPage() {
   return (
     <Suspense
       fallback={
-        <main id="main-content" className="workspace container" role="status">
-          Loading your launches…
+        <main id="dashboard-loading" className="workspace container">
+          <Heading as="h1" variant="section">Your workspace</Heading>
+          <p role="status">Loading your launches…</p>
         </main>
       }
     >
@@ -47,6 +48,8 @@ async function LaunchList() {
                     {drop.capacity.toLocaleString("en")} {drop.capacity === 1 ? "invitation" : "invitations"} planned
                   </span>
                   <span>{drop.queue.total.toLocaleString("en")} in line · {drop.queue.waiting.toLocaleString("en")} waiting</span>
+                  <span>{drop.queue.activeOffers.toLocaleString("en")} active offers · {drop.queue.confirmedClaims.toLocaleString("en")} confirmed</span>
+                  <span>{drop.queue.availableCapacity.toLocaleString("en")} available · {drop.queue.expiredOffers.toLocaleString("en")} expired offers</span>
                   <span className="field-help">{drop.canJoin ? "Accepting entries" : drop.status === "scheduled" ? "Opens at launch time" : drop.status === "draft" ? "Private draft" : "New entries closed"}</span>
                   <time dateTime={drop.startsAt}>
                     {formatLaunchDate(drop.startsAt)}
@@ -69,7 +72,7 @@ async function LaunchList() {
         </div>
       )}
       <p className="workspace-note">
-        Queue counts reflect saved entries. No invitations are being allocated yet.
+        Counts reflect saved entries, timed offers, and confirmed invitations. Open a launch to refresh its latest counts.
       </p>
     </main>
   );

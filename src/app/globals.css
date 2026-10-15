@@ -957,6 +957,12 @@ button {
 .waiting-room > .eyebrow { overflow-wrap: anywhere; display: block; }
 .waiting-room .waiting-heading { font-size: clamp(48px, 6.8vw, 88px); line-height: 1.06; margin: 32px 0 48px; }
 .waiting-position { margin-top: 40px; }
+.waiting-admission { border-block: 1px solid var(--border); padding-block: 28px; margin-block: 32px; }
+.waiting-admission .heading { margin: 0; }
+.waiting-admission .field-help { display: block; max-width: 520px; margin-top: 18px; }
+.offer-countdown { display: flex; flex-direction: column; gap: 12px; margin-block: 24px; }
+.offer-clock { font-family: var(--font-geist-mono), monospace; font-size: 40px; letter-spacing: -0.06em; }
+.claim-reference { font-family: var(--font-geist-mono), monospace; font-size: 18px; line-height: 1.8; overflow-wrap: anywhere; margin-block: 14px; }
 .queue-number { font-family: var(--font-geist-mono), monospace; font-size: clamp(72px, 12vw, 148px); letter-spacing: -0.09em; line-height: 1.2; margin: 16px 0 36px; overflow-wrap: anywhere; }
 .waiting-facts { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 28px; padding-block: 24px; border-block: 1px solid var(--border); }
 .waiting-facts p, .waiting-facts time { display: block; margin: 12px 0 0; font-size: 14px; line-height: 1.8; }
@@ -969,7 +975,7 @@ button {
 .organizer-queue { margin-bottom: 48px; }
 .queue-summary-heading { display: flex; justify-content: space-between; gap: 24px; align-items: center; }
 .workspace .queue-summary-heading .heading { margin: 0; }
-.queue-summary-facts { display: grid; grid-template-columns: 1fr 1fr 1.4fr; border-block: 1px solid var(--border); padding-block: 24px; margin-top: 24px; gap: 24px; }
+.queue-summary-facts { display: grid; grid-template-columns: repeat(3, 1fr); border-block: 1px solid var(--border); padding-block: 24px; margin-top: 24px; gap: 24px; }
 .queue-summary-facts dd { margin: 16px 0 0; font-size: 16px; line-height: 1.8; }
 @media (max-width: 640px) {
   .waiting-room { padding-block: 48px 64px; }
@@ -979,5 +985,4 @@ button {
   .waiting-room .waiting-heading { margin-bottom: 36px; }
   .queue-summary-heading { flex-direction: column; align-items: flex-start; }
   .queue-summary-facts { grid-template-columns: 1fr 1fr; }
-  .queue-summary-facts > div:last-child { grid-column: 1 / -1; }
 }

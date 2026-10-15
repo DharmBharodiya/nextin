@@ -58,7 +58,10 @@ test("verified visitor joins once, keeps their place, and reconnects securely", 
     }
     const counts = await (await page.request.get(`/api/queue/${slug}/stats`)).json();
     expect(counts.stats.total).toBe(1);
-    expect(counts.stats.waiting).toBe(1);
+    expect(counts.stats.waiting).toBe(0);
+    const [offers] = await database`select count(*)::int as active from public.admission_offers where drop_id = ${dropId} and status = 'active'`;
+    expect(offers.active).toBe(1);
+    expect(snapshot.queue.entry.status).toBe("offered");
     stage = "persistent responsive waiting room";
     await page.reload();
     await expect(page.getByTestId("queue-number")).toHaveText("#1");
@@ -113,13 +116,16 @@ test("verified visitor joins once, keeps their place, and reconnects securely", 
     await context.addCookies(savedCookies);
     await page.goto("/dashboard");
     const row = page.locator(".launch-row").filter({ hasText: slug });
-    await expect(row).toContainText("1 in line · 1 waiting");
+    await expect(row).toContainText("1 in line · 0 waiting");
     await row.click();
     await expect(page.getByTestId("organizer-queue-total")).toHaveText("1");
-    await expect(page.getByTestId("organizer-queue-waiting")).toHaveText("1");
+    await expect(page.getByTestId("organizer-queue-waiting")).toHaveText("0");
     const ownerStats = await page.request.get(`/api/drops/${dropId}/queue`);
     expect(ownerStats.status()).toBe(200);
-    expect(await ownerStats.json()).toEqual({ stats: { total: 1, waiting: 1, status: "live", canJoin: true } });
+    expect(await ownerStats.json()).toEqual({ stats: { total: 1, waiting: 0, activeOffers: 1, confirmedClaims: 0, expiredOffers: 0, availableCapacity: 0, status: "live", canJoin: true } });
+    await expect(page.getByTestId("organizer-active-offers")).toHaveText("1");
+    await expect(page.getByTestId("organizer-confirmed-claims")).toHaveText("0");
+    await expect(page.getByTestId("organizer-available-capacity")).toHaveText("0");
     expect(ownerStats.headers()["cache-control"]).toContain("no-store");
     await page.getByRole("button", { name: "Refresh queue counts" }).click();
     await expect(page.getByTestId("organizer-queue-total")).toHaveText("1");
