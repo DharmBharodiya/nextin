@@ -41,11 +41,12 @@ claim time even if scheduling is delayed. Processing/recovery is idempotent.
 
 ## Current status
 
-The schema migration is applied in the authorized development database. The user
-confirmed the configured Supabase project is isolated development/test only and
-authorized scoped tests with the existing confirmed organizer. Schema, internal
-processing and private claim APIs are implemented. Scheduled processing and
-visitor/organizer UI integration remain later checkpoints.
+The configured Supabase project is authorized for development/test only, without
+real users or production data. Day 4 implements the schema, locked FIFO allocation
+and expiry, verified claim APIs, waiting-room states, six owner metrics and safe
+organizer mutations. Nine migrations match with none pending. The reviewed Cron
+job is active and actual offline expiry is verified. Existing Auth, launch builder,
+public pages, share cards and the approved visual identity are preserved.
 
 Schema validation: lint, typecheck, 98 unit tests and production build passed.
 Real PostgreSQL passed 19 tests with one CI-only distinct-visitor test skipped.
@@ -276,3 +277,90 @@ small availability note now reflects working timed offers and confirmations.
 Validation passed lint, types, all 115 unit tests, 36 live PostgreSQL tests (three
 disposable-CI-only cases skipped), production build and all ten affected public
 page/homepage desktop/mobile browser tests. No existing test was removed.
+
+## Operational verification
+
+After visitor UI readiness and definition review, cron:install registered only
+`nextin-admission`, schedule `* * * * *`, command
+`select public.nextin_admission_tick()`. cron:status verified the extension,
+active job, expected command and actual succeeded execution at 2026-10-15 06:04 UTC.
+Earlier checkpoints deliberately left the job unregistered.
+
+A uniquely named test launch used the authorized confirmed account, one saved entry
+and a one-second offer. After creation/initial processing, observation made only
+SELECTs: no visitor GET, claim or manual tick. The actual job persisted offer and
+entry as expired with zero claims. Cleanup bound only that launch's ID, owner and
+unique slug. No shared reset/truncate or live Auth mutation ran. This proves offline
+execution, not a latency or load benchmark.
+
+Client certificate-chain and hostname verification were rechecked successfully.
+The pooler's separate internal backend socket reports no TLS; it does not describe
+the verified client handshake. TLS verification was never disabled. No credentials,
+connection strings, keys, certificates or credential-bearing traces were committed.
+
+No further local configuration is required for the development flow. Production
+needs real hosting/HTTPS origin, provider callbacks, server-only database/CA settings
+and its own reviewed Cron installation. Default-template PKCE behavior is preserved;
+clicking a real confirmation email remains a manual release check.
+
+## Validation summary
+
+| Check | Executed result |
+| --- | --- |
+| ESLint / TypeScript | Passed. |
+| Vitest | 115 passed across 14 files. |
+| Authorized hosted PostgreSQL | 36 passed; three distinct-visitor cases intentionally restricted to disposable CI. |
+| Disposable PostgreSQL 17 CI | All 39 passed, including exact FIFO reuse and positive capacity reduction below two concurrently confirmed claims. |
+| Production build | Passed. |
+| Playwright | All 24 desktop/mobile cases passed in the final full run with Cron active; ten affected public/homepage cases also passed after the eligibility/copy correction. |
+| Database/TLS/migrations | Verified client certificate/hostname; nine applied checksums match, zero pending. |
+| Actual Supabase Cron | Active expected job, successful execution and offline saved expiry; scoped fixture cleaned. |
+
+Real SQL transactions use a five-connection pool: sixteen competing processors or
+duplicate claims, held-lock expiry races, close vs claim, rollback/interrupted batch
+recovery, authorization/RLS, immutable proofs, isolation guards and metric consistency.
+Synthetic Auth rows exist only in guarded disposable localhost CI PostgreSQL. They
+do not simulate hosted identity. Eight live browser cases skip in CI without provider
+credentials; those cases ran locally against the authorized confirmed account.
+
+Hosted SQL regression ran before Cron activation. Before rerunning it, use disposable
+PostgreSQL or pause only the isolated test project's named admission job, then restore
+and verify it. A worker can legitimately change a pre-processing fixture. No unrelated
+jobs/data are modified. The README records this explicit deterministic-test prerequisite.
+
+## Limits and remaining release work
+
+TTL is persisted per drop (300-second default, range 1–3600), affecting new offers
+only; there is no organizer TTL control. Expired entries are terminal with retained
+history. Processing is bounded to 100 drops and 100 offers/drop per tick; backlog
+and failures can delay updates, while claim deadlines stay enforced under lock.
+Visible clients poll every ten seconds. No wait estimate or throughput is invented.
+
+Load measurement, Firefox/Safari certification, real confirmation-mailbox clicks
+and production deployment remain release work. No email notifications, Redis,
+WebSockets, Stripe, public SDK, referral/lottery or multi-region system was added.
+No required Day 4 engine/UI subfeature is being deferred to later phases.
+
+## Pushed checkpoint history
+
+All rows use `feat/admission-engine`. Exact SHAs/latest required validate jobs
+were independently verified through the authenticated GitHub API because gh is
+unavailable. Push success was never substituted for CI. The failed visitor commit
+stopped feature work until the corrective commit passed; checks/security stayed intact.
+
+| Checkpoint | Full commit SHA | Required CI outcome |
+| --- | --- | --- |
+| 1. Offer/claim schema and constraints | `722e4738fd696c91f4997bcbcfccab7d7f116bcb` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38616487167) |
+| 2. Locked FIFO processor, expiration, capacity guards | `ed516f3b4292d1e1d80bba3e41fd81692be03acd` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38620202746) |
+| 3. Verified idempotent claim API and immutable references | `bfedaaf0b5f317df90abb5a51b7de696c3cd61bc` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38626795019) |
+| 4. Scoped recoverable scheduler and Cron setup tooling | `c1e1bb4201bb50b38c24e5803b1c818bcd84fc5e` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38662370895) |
+| 5. Real visitor offer/countdown/claim/confirmation/expiry journey | `84221287e2689633b6936e0b26535b16c6af9e98` | [Failed; corrected in checkpoint 6](https://github.com/DharmBharodiya/nextin/actions/runs/38680393807) |
+| 6. Public launch streaming accessibility correction | `f4a671a260c8c350c73bb5cf00e0333ca714bc59` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38686163694) |
+| 7. Enforce READ COMMITTED for admission writes | `f0494eed227ccc0b12b4065eeff4749287110acd` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38687227148) |
+| 8. Authoritative organizer admission metrics | `4946fa96d333ecc3cea99f257e44ff5b1de397be` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38688120226) |
+| 9. Safe organizer capacity edits and launch-state transitions | `c7b2efdcb627aaa69beb8ed40c3ba4708ebcd7d2` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38688725305) |
+| 10. Consistent sold-out public eligibility and availability copy | `b9f2086486267fd9d559c7f35f77211b08f7445a` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38689364579) |
+
+The documentation commit containing this handoff is verified separately; delivery
+reports its full SHA and matching Actions URL. Main has not been merged or rewritten.
+The next task is review/merge approval, controlled load measurements and hosting.

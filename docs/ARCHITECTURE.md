@@ -1,6 +1,6 @@
 # Nextin architecture
 
-Days 2 and 3 implement authentication, PostgreSQL-backed launch management, public pages, branded PNGs, verified visitor identity, and the transactional FIFO queue. The Day 1 marketing design remains intact; availability copy reflects implemented features. Product scope and future admission invariants come from [MASTER_SPEC.md](MASTER_SPEC.md); workflow comes from [AGENTS.md](../AGENTS.md).
+Days 2–4 implement authentication, PostgreSQL-backed launches, branded PNGs, verified FIFO queues, expiring admission offers, idempotent claims, scheduled processing and owner statistics. The Day 1 design remains intact; availability copy reflects implemented features. Product scope and admission invariants come from [MASTER_SPEC.md](MASTER_SPEC.md); workflow comes from [AGENTS.md](../AGENTS.md).
 
 ## Stack and structure
 
@@ -23,6 +23,8 @@ src/app/
   api/drops/                     # List/create, owner read/edit/state/share routes
     [id]/queue/                  # Owner-only queue counts
   api/queue/[slug]/              # Verified join/own status and public stats
+  api/offers/[id]/               # Recipient-only offer/claim status
+    claim/                       # Verified idempotent confirmation
 src/components/{auth,drops,queue,ui}/ # Accessible native editorial controls
 src/lib/auth/                    # Supabase clients, identity, config/redirects
 src/lib/                         # Launch validation, dates/countdown, DB options
@@ -74,25 +76,35 @@ Runtime uses lazy Drizzle/Postgres clients with prepared statements disabled for
 | GET        | `/api/queue/[slug]`        | Verified visitor; own `{queue}` snapshot or null entry |
 | GET        | `/api/queue/[slug]/stats`  | Published-only aggregate `{stats}`; no participant data |
 | GET        | `/api/drops/[id]/queue`   | Verified owner; private aggregate `{stats}`, status and eligibility |
+| GET        | `/api/offers/[id]`       | Verified recipient; own offer, deadline, database time and claim |
+| POST       | `/api/offers/[id]/claim` | Verified recipient; exact Origin and empty JSON; 201 new / 200 retry |
 
 Queue POST returns `{queue, created}`; GET returns `{queue}`. A snapshot contains
 safe launch facts, `canJoin`, own entry `{id, entryNumber, status, joinedAt}` or null,
-and actual `waitingAhead` or null. No visitor/owner IDs, email addresses, other entries,
-or server counter are serialized. Stats contain only slug, launch status, eligibility,
-total and waiting counts. Queue requests reject query parameters; the 1 KiB streamed
+and actual `waitingAhead` or null. `admission` contains database `serverNow`, a sold-out
+boolean, only the caller's offer/deadline and their durable claim/reference. No
+visitor/owner IDs, emails, other entries or server counter are serialized. Public
+stats retain only slug, launch status, eligibility, total and waiting counts; the
+owner-only endpoint adds active offers, confirmed claims, expired offers and available
+capacity. Queue/offer requests reject query parameters; the 1 KiB streamed
 JSON body must be an empty object. Identity, position, time, and status injection
 are rejected. All responses are no-store; private snapshots vary on Cookie.
 Errors are `{error, code}` with 400 invalid input, 401 missing/unverified session,
 403 invalid Origin, 404 missing/draft launch, 409 ineligible new join, or sanitized
-503 dependency failure. Domain operations independently verify sessions before DB access.
+503 dependency failure. Claim errors also include 404 absent/other-recipient offer,
+409 closed launch and 410 expired offer. Domain operations independently verify
+sessions before DB access; identities and claim references are never accepted as authorization.
 
 Create/PATCH JSON is `{title, description, slug, capacity, startsAt, visualTheme}`. Capacity is an integer; start is ISO with an explicit offset. The browser converts local datetime to UTC. DTOs never include owner/email. Errors are `{error, fieldErrors?}`: 400 invalid input, 401 missing identity, 403 wrong/missing Origin, 404 absent/other-owner launch, 409 occupied slug/forbidden transition, 503 unavailable dependency. Private responses use no-store/Vary Cookie and omit provider details.
 
-Edits and state transitions lock the owned row inside a transaction. Published slugs remain stable; ended launches cannot edit/resume. Publication chooses scheduled/live from database time. Scheduled display becomes live at its start without cron or admission allocation. Repeating publish/pause/close in the resulting state is idempotent. No deletion UI is implemented.
+Edits and state transitions lock the owned row inside a transaction. Published slugs remain stable; ended launches cannot edit/resume. Publication chooses scheduled/live from database wall time after locking. Scheduled launches become eligible at their start; requests and Cron process actual offers. Capacity edits clean overdue inventory first and reject reductions below occupied invitations with 409 and a capacity-field error. Valid edits/publication/resume process eligible waiting entries; pause preserves unexpired offers and close expires active ones inside the same transaction. Repeated operations are idempotent. No deletion UI is implemented.
 
 Dashboard list and management reads bind verified owner IDs and project actual
-total/waiting counts plus launch eligibility in the same SQL statement as the launch.
-Indexed correlated counts explicitly qualify the outer drop ID, including in
+total/waiting/active/confirmed/expired/available counts plus eligibility in the same
+SQL statement as the launch. Active offers have a future database deadline and an
+unended launch; overdue/ended active rows count as expired before cleanup. Available
+capacity subtracts valid offers and claims; the processor cleans overdue rows before
+allocating. Indexed correlated counts explicitly qualify outer drop ID and status in
 Drizzle single-table selections. The owner-only stats endpoint repeats identity
 and ownership checks; other-owner or missing launches both return 404. Refresh
 queue counts uses a server refresh with loading state. No offer, claim, remaining
@@ -110,8 +122,11 @@ focus/reconnection, and every 10 seconds while visible, with a shared in-flight
 guard and an eight-second abort timeout. Failed/offline updates retain explicitly
 labeled last-known data. 401 hides private entry data and offers safe sign-in;
 404 hides the entry and reports an unavailable launch. Loading/error boundaries
-and manual retry are present. No wait estimates, progress percentages, offers,
-claims, or invitation allocation are shown. Light/dark saved themes and the existing
+and manual retry are present. Real admission states show waiting, an expiring offer,
+claim progress, durable confirmation/reference, expired offer and sold-out launch.
+The countdown uses a database-time anchor and monotonic elapsed browser time; only
+the server decides deadline validity. Background polls do not imply a claim is in
+progress. No wait estimates or progress percentages are invented. Light/dark saved themes and the existing
 typefaces/tokens are preserved; no homepage design changes.
 
 The owner studio privately previews drafts and downloads real 1200 × 630 PNGs. Minimal uses Geist with serif brand emphasis; Editorial uses Instrument Serif for the title; Poster uses the approved dark palette. Private `theme=minimal|editorial|poster` selects a preview/download without mutating saved configuration; invalid values return 400. `download=1` adds a slug/theme attachment filename. Preview loading/error/retry and clipboard/manual-copy states are present. Draft public-link copy is disabled.
@@ -126,7 +141,7 @@ Browser coverage includes protected access, confirmed-account session/logout, cr
 
 CI uses disposable PostgreSQL 17 and a minimal Auth-schema fixture, applies real migrations, and checks hashes, constraints/RLS, and public-page/PNG rendering without hosted secrets. Live organizer tests skip without explicit credentials; fixtures do not claim provider authentication coverage. A real confirmation-email click still needs mailbox participation. Chromium tests are not full cross-browser certification or a performance benchmark.
 
-## Day 3 transactional queue
+## Transactional queue, introduced on Day 3
 
 `queue_entries` and the per-drop `next_entry_number` are versioned in migration
 0003. Entries have a positive assigned integer, verified-user foreign key,
@@ -149,11 +164,12 @@ This uses [PostgreSQL row locking](https://www.postgresql.org/docs/current/expli
 Status uses one SQL statement for the published launch, only the caller's entry,
 and the actual number of waiting entries ahead. Assigned numbers remain stable;
 they are not a fabricated countdown, estimated wait, or moving rank. Queue length
-is independent of invitation capacity; no capacity is allocated on Day 3.
+is independent of invitation capacity. Day 4 also blocks new entries when all
+invitations are confirmed; retries still retain the original entry.
 The integer counter stops accepting new entries before overflow (2,147,483,647).
 Launch edits/publication/pause/close already lock the same row, so conflicting
 state changes serialize with joining. Always acquire the drop lock before entries
-in future admission operations to maintain a consistent lock order.
+in admission operations to maintain a consistent lock order.
 
 Database tests execute the same TypeScript domain through `tsx` with the server-only
 module condition. Live tests use only the authorized account and scoped launches
@@ -174,13 +190,59 @@ restricted to disposable CI fixtures. Existing Day 2 auth, launch management,
 public-page, and PNG tests remain part of the full suite. See [DAY_3.md](DAY_3.md)
 for checkpoint evidence and limitations.
 
-## Day 4 admission, not implemented
+## Day 4 transactional admission
 
-Add offers and claims in new migrations. Domain code belongs in `src/server/admission/`; future endpoints cover verified recipient claims and owner invitation statistics. Supabase Cron can expire offers through the same domain transaction rules. Introduce Storage only when needed.
+Migrations 0004–0008 add durable offers/claims, queue states, bounded per-drop TTL,
+composite foreign keys, unique active offer/entry claims/references, immutable
+deadlines/proofs, visitor-only read RLS and revoked direct client writes/execution.
+No previous migration was edited or table rebuilt. See [migration review](MIGRATIONS.md).
 
-Join assigns durable FIFO position transactionally and enforces one verified visitor per drop. Serialize competing capacity operations on the drop row. Active offers plus confirmed claims must never exceed capacity; expired offers cannot be claimed. Enforce unique entry/offer claims and idempotent retries in PostgreSQL, then test conflicting real transactions. Capacity edits must account for occupied inventory once those entities exist. Statistics must be authoritative. Measure before optimizing; no benchmark is fabricated.
+`nextin_process_admission` is one atomic PostgreSQL statement/transaction when called
+directly. At READ COMMITTED it locks the drop before any child, reads wall time after
+locking, expires overdue offers and selects waiting entries by immutable entry number.
+It issues at most the available capacity and 100 offers per call. Deferred constraints
+count every stored active offer plus claims against capacity; overdue rows remain
+conservatively occupied until cleanup. Insert triggers also acquire the parent lock.
+Writes under repeatable read/serializable fail closed (25001), preventing stale-snapshot
+capacity checks; read-only snapshots are unaffected. The configured database default
+was verified as READ COMMITTED. Never change this assumption silently.
 
-Preserve the planned database constraints: `UNIQUE(drop_id, visitor_id)`, `UNIQUE(drop_id, entry_number)`, unique claim offer/entry/reference, and a partial unique index for one active offer per entry. Composite foreign keys must keep offers/claims and their entries in the same drop. Join increments the per-drop sequence under its row lock; committed server admission order defines FIFO, never browser time. Claims lock drop before offer/entry, verify recipient and database expiry time, insert the claim, and update offer/entry atomically. Retries return the existing authorized result. Lazy expiration under the same lock guarantees correctness even when Cron is late. Test joins, final-slot claims, claim/expiration conflicts, retries, rollback, and authorization in real PostgreSQL.
+Membership joining commits separately from processing, so a processing failure leaves
+a durable waiting entry for retry. Verified own-entry status requests may invoke the
+processor but never create membership. The subsequent projection is one SQL snapshot.
+All mutation paths use the same parent mutex: allocation locks entries then inserts
+offers; expiry updates offers then their entries; claims lock drop, owned entry and
+offer. Child order cannot conflict while that drop mutex is held. Multi-drop ticks
+acquire drop locks in UUID order, at most 100 drops per tick.
+
+`nextin_claim_offer` verifies the recipient, returns an existing claim first, checks
+the database deadline after lock acquisition, and changes offer/entry plus inserts
+the unique immutable claim/reference atomically. The accepted timestamp is the
+database claim decision under lock, not a browser timestamp. Expired attempts commit
+cleanup/reallocation before the HTTP wrapper emits 410; throwing inside an enclosing
+transaction would instead roll back that cleanup. Rollback never leaves a partial
+entitlement. Closing and expiration never reverse confirmed claims.
+
+TTL defaults to 300 seconds, configurable through trusted per-drop database settings
+from 1–3600 seconds; changes affect only new offers. Expired entries are terminal:
+their numbers/history remain and released capacity goes to the next waiting entry.
+FIFO means increasing committed server entry order, not fairness among racing HTTP
+requests. Pauses stop new allocation but valid offers remain claimable.
+
+Supabase Cron runs `select public.nextin_admission_tick()` as `nextin-admission` every
+minute through the same functions, without an HTTP endpoint/worker secret. Its bounded
+batch is atomic; failure/interruption rolls back and retries on a later tick. Enable
+the [Cron integration](https://supabase.com/docs/guides/cron/install), review the job,
+then use `npm run cron:install` / `npm run cron:status`. It is enabled and verified in
+the authorized development project, including offline persisted expiry. Scheduling
+may add up to the next minute plus execution/backlog/polling delays; claims always
+check deadlines immediately. No instantaneous delivery or throughput is promised.
+
+Validation covers real concurrent allocation, duplicate claims, expiry/claim and
+close/claim races, positive capacity reduction, rollback/recovery, authorization,
+RLS, metrics and unsupported isolation. The local run passed 115 unit tests, 36
+hosted PostgreSQL cases and 24 desktop/mobile browsers; three additional multi-visitor
+SQL cases run in disposable CI. See [Day 4 evidence and limitations](DAY_4.md).
 
 ## Hosting
 

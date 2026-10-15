@@ -31,4 +31,32 @@ This additive migration creates no Auth users and adds no offers, claims, expira
 or infrastructure. Inspect it and verify connectivity before applying it. All SQL
 changes must be finalized before application; do not edit it afterward.
 
-Run `npm run db:status` to confirm applied migration checksums and pending count. Never edit applied SQL, including comments. Git preserves LF for migration files on Windows and Linux. All four migrations are applied locally, their checksums match the version-controlled sources, and no migrations are pending. Six live PostgreSQL constraint/RLS/immutability tests passed after the queue migration; test rows were rolled back.
+Run `npm run db:status` to confirm applied checksums and pending count. Never edit
+applied SQL, including comments. Git preserves LF on Windows/Linux. At the Day 3
+checkpoint all four migrations matched with none pending; six live constraint/RLS/
+immutability tests passed and their rows were rolled back.
+
+## Day 4 admission migration review
+
+The authorized target is an isolated Supabase development/test project without real
+users or production data. Each migration was inspected/explained before applying;
+none rebuilds/truncates tables, resets data or changes provider Auth records.
+
+| Migration | Change |
+| --- | --- |
+| `0004_wooden_mentor.sql` | Offer/claim enums and tables, three queue states, per-drop TTL default 300 (1–3600), composite foreign keys, finite timezone-aware dates, unique active offer/claim/reference, visitor read RLS and client write denial. |
+| `0005_admission-processing.sql` | Atomic FIFO allocation/expiry, drop-first insert locking, immutable offer identity/deadline/terminal state and deferred occupied-capacity guards. Client execution revoked. |
+| `0006_idempotent-claims.sql` | Recipient-bound atomic claims, deadline decision under lock, authorized stable retries and immutable confirmation proofs. Client execution revoked. |
+| `0007_admission-scheduling.sql` | Atomic bounded admission tick, shared transitions and scoped test-ID support. No extension or job installed by migration; client execution revoked. |
+| `0008_admission-isolation.sql` | Existing lock/guard functions reject admission writes outside READ COMMITTED (25001), preserving capacity constraints and existing grants/data. |
+
+All nine migrations are applied in the authorized project, checksums match and none
+are pending. Existing 0000–0003 SQL is unchanged. Remote connections verify the
+certificate chain and hostname; the pooler's internal backend TLS status is a
+different socket and does not describe the verified client handshake.
+
+The Cron job is a separate reviewed operational step after UI readiness, not an
+automatic migration side effect. The named one-minute job and offline expiry are
+verified. See [Day 4](DAY_4.md) for transaction assumptions, test evidence, limitations
+and exact checkpoint SHA/CI history; see [README](../README.md) before rerunning
+deterministic SQL fixtures with an active development schedule.
