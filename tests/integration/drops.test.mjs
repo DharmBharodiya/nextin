@@ -567,3 +567,21 @@ test("claims and expiry racing behind a held drop lock agree on the database dea
     assert.equal((await client`select id from public.claims where drop_id = ${id}`).length, 0);
     assert.equal((await getVisitorOffer(queueDatabase, offerId, ownerId)).status, "expired");
   }, 1));
+
+test("scoped scheduler interruption rolls back and retries durable state without duplicate offers", async () =>
+  queueFixture(async ({ id, slug }) => {
+    await joinQueueTransaction(queueDatabase, slug, ownerId);
+    await assert.rejects(client.begin(async tx => {
+      const [row] = await tx`select public.nextin_admission_tick(array[${id}::uuid]) as result`;
+      assert.equal(row.result.created, 1);
+      throw new Error("scheduler-interruption-test");
+    }), { message: "scheduler-interruption-test" });
+    assert.equal((await client`select id from public.admission_offers where drop_id = ${id}`).length, 0);
+    const results = await Promise.all(Array.from({ length: 8 }, () => client`select public.nextin_admission_tick(array[${id}::uuid]) as result`));
+    assert.equal(results.reduce((sum, rows) => sum + rows[0].result.created, 0), 1);
+    assert.equal((await client`select id from public.admission_offers where drop_id = ${id}`).length, 1);
+    await client.begin(async tx => {
+      await tx.unsafe("SET LOCAL ROLE authenticated");
+      await assert.rejects(tx.savepoint(sp => sp`select public.nextin_admission_tick(array[${id}::uuid])`), { code: "42501" });
+    });
+  }));

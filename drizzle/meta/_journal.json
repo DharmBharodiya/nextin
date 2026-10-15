@@ -50,6 +50,13 @@
       "when": 1792004978182,
       "tag": "0006_idempotent-claims",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1792007598971,
+      "tag": "0007_admission-scheduling",
+      "breakpoints": true
     }
   ]
 }

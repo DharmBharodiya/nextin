@@ -123,3 +123,31 @@ checksums match with none pending. An initial local migration/test setup failure
 did not reproduce: the unchanged reviewed migration succeeded on diagnostic retry,
 the confirmed test-account sign-in was reverified, then the entire SQL suite passed.
 No underlying cause or failed check is represented as a diagnosed fix.
+
+## Scheduling setup and migration review
+
+`0007_admission-scheduling.sql` adds the shared, privileged-only bounded tick;
+it installs no extension or job and changes no existing data. Candidate drops are
+processed in UUID order, at most 100 per tick and 100 offers per drop. Each drop
+uses the same lock/expiry/allocation function as requests. The whole tick is atomic:
+interruption/failure rolls back the batch and the next execution retries safely.
+Failures propagate to Cron monitoring rather than being hidden. Tests pass only
+their created drop IDs, never processing unrelated development launches.
+
+After migrations and the visitor UI are ready, `npm run cron:install` registers
+the named `nextin-admission` job every minute; rerunning updates only that owned
+job. `npm run cron:status` reports configuration and the latest execution without
+printing database credentials. Supabase Cron/pg_cron must be enabled first at
+Dashboard → Integrations → Cron. No HTTP secret, Edge Function, Redis or worker
+service is required. The job is deliberately not activated at this checkpoint.
+Normal cleanup/allocation can wait up to the next minute plus job/runtime delays
+and visitor polling; validity at claim time is always checked immediately against
+the database deadline. More than 100 eligible drops or a failed/interrupted job
+can delay background updates; no instantaneous expiration delivery is promised.
+
+Scheduling validation: lint/typecheck passed; real PostgreSQL passed 30 tests with
+two disposable-CI-only cases skipped. Eight migration checksums match, none pending.
+The scoped batch interruption/concurrent-recovery test passed without processing
+unrelated launches. The user enabled pg_cron; `cron:status` independently verified
+it is installed with no Nextin job registered. Activation remains deferred until
+the visitor UI is ready and the recorded job definition has been reviewed.
