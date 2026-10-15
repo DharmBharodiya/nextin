@@ -185,3 +185,19 @@ a duplicated content ID retained by hidden Suspense fallback markup, and a poll
 label that incorrectly implied claiming. Loading has its own landmark ID and valid
 heading; background polls retain accessible content. No axe rule or test is skipped.
 The recurring job remains unregistered pending the remaining verification.
+
+## Visitor checkpoint CI correction
+
+Visitor commit `84221287e2689633b6936e0b26535b16c6af9e98` failed
+[CI run 38680393807](https://github.com/DharmBharodiya/nextin/actions/runs/38680393807).
+Feature development stopped. The latest job log and browser trace were retrieved.
+All lint/type/unit/PostgreSQL/checksum/build steps passed; the mobile public-page
+accessibility scan failed on `aria-allowed-role`, `landmark-one-main` and
+`page-has-heading-one` across all retries. The trace identified the existing public
+launch loading fallback's invalid native-main status role and missing heading.
+
+The corrective change gives that fallback valid semantics, an approved heading
+and its own ID, preserving a unique actual-content skip-link target. The browser
+test waits for the real launch heading before scanning the whole page and retains
+the zero-violations assertion. Safe stage diagnostics preserve useful failures
+without printing credentials. No accessibility rules or checks were disabled.

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { connectDatabase } from "../../scripts/database.mjs";
 import AxeBuilder from "@axe-core/playwright";
+import { safeTestDiagnostic } from "../helpers/diagnostics";
 
 test("published launch and social PNG are public while its draft stays private", async ({
   page,
@@ -30,6 +31,7 @@ test("published launch and social PNG are public while its draft stays private",
   let ownerCreated = false;
   let seeded = false;
   const database = connectDatabase();
+  let stage = "scoped fixture setup";
   try {
     if (disposable) {
       await database`insert into auth.users (id) values (${owner})`;
@@ -56,6 +58,7 @@ test("published launch and social PNG are public while its draft stays private",
         (${owner},${draftSlug},'Nextin private draft test','Private test description.',75,'2030-01-01T12:00:00Z','draft','minimal')`;
     });
     seeded = true;
+    stage = "public launch and queue authorization";
     await page.goto(`/d/${slug}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Nextin public launch test",
@@ -81,9 +84,13 @@ test("published launch and social PNG are public while its draft stays private",
     await expect(page).toHaveURL(/\/login\?next=/);
     expect(new URL(page.url()).searchParams.get("next")).toBe(`/d/${slug}/status`);
     await page.goto(`/d/${slug}`);
+    stage = "settled public-page accessibility";
+    await expect(page.getByRole("heading", { level: 1, name: "Nextin public launch test" })).toBeVisible();
+    await expect(page.locator("#main-content")).toHaveCount(1);
     expect(
       (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
     ).toEqual([]);
+    stage = "public metadata and actual PNG";
     const html = await (
       await request.get(`/d/${slug}`, {
         headers: { "User-Agent": "Twitterbot" },
@@ -108,6 +115,7 @@ test("published launch and social PNG are public while its draft stays private",
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
+    stage = "draft concealment";
     await page.goto(`/d/${draftSlug}`);
     expect((await request.get(`/api/queue/${draftSlug}/stats`)).status()).toBe(404);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -117,9 +125,9 @@ test("published launch and social PNG are public while its draft stays private",
     expect(
       (await request.get(`/d/${draftSlug}/opengraph-image`)).status(),
     ).toBe(404);
-  } catch {
+  } catch (error) {
     throw new Error(
-      "Public launch integration check failed; provider credentials and data omitted.",
+      `Public launch integration failed at ${stage}: ${safeTestDiagnostic(error)}`,
     );
   } finally {
     try {
