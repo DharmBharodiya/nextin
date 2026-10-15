@@ -151,11 +151,27 @@ coverage using the existing approved design. No redesign is planned.
 | Merge/main/Day 4 required CI | Independently verified passing; local main equals origin/main. |
 | Source and coverage audit | Completed; findings above are not performance measurements. |
 | Day 5 local baseline | Lint, TypeScript, 115 unit tests and production build passed; no hosted database fixtures or benchmarks executed. |
-| First Day 5 checkpoint CI | Pending push/verification; its exact SHA/run are reported separately. |
-| Benchmark target and load authorization | Awaiting user selection and explicit approval. |
+| Audit/proposal checkpoint CI | `d4556042c3a19949c8c23fde99d71ee2788c6241`, [38776516480](https://github.com/DharmBharodiya/nextin/actions/runs/38776516480): required validate passed, independently verified via authenticated API. |
+| Benchmark target and load authorization | User selected a new benchmark-only Supabase project plus local app; actual configuration verification and explicit fixture/load approval remain pending. |
 | k6 workloads / actual measurements | Not run; no performance numbers available. |
 | Optimizations / before-after comparison | None; awaiting measured bottlenecks. |
 
 Day 5 is in progress. Production hosting, provider delivery limits, public rate
 limiting/abuse protection, timeout policy and measurable resource headroom remain
 deployment risks to assess; this document does not claim deployment readiness.
+
+## Visitor refresh checkpoint
+
+The proxy matcher now includes the waiting-room page, exact private queue route
+and private offer routes. Public launch pages/images, aggregate queue stats and
+assets remain outside the matcher. This restores cookie persistence before a
+visitor Server Component renders; domains continue to call getUser and require
+confirmed identity. No identity check, private cache policy or PKCE flow changed.
+Regression tests execute Next's installed matcher utility and assert refreshed
+request/response cookies and private cache headers on visitor paths. Source evidence
+is also present in the installed Supabase SSR client's middleware cookie contract.
+No load or hosted fixture provisioning was required for this correction.
+
+Local validation passed lint, TypeScript, all 66 focused auth/queue/claim unit
+cases and the production build. Existing authorization and cookie/header tests
+remain intact. Required exact-commit CI is reported after push.
