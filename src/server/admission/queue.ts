@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, ne, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type * as schema from "@/server/db/schema";
-import { drops, queueEntries, type QueueEntry } from "@/server/db/schema";
+import { drops, queueEntries, admissionOffers, claims, type QueueEntry } from "@/server/db/schema";
 import {
   queueSlugSchema,
   type QueueSnapshot,
@@ -10,6 +10,7 @@ import {
 } from "@/lib/queue";
 
 type Database = Pick<PostgresJsDatabase<typeof schema>, "transaction" | "select">;
+const outerDropId = sql`${sql.identifier("drops")}.${sql.identifier("id")}`;
 export class QueueError extends Error {
   constructor(
     public status: number,
@@ -60,7 +61,7 @@ export async function joinQueueTransaction(
 
     // Evaluate database wall time after lock acquisition, not the transaction's start time.
     const [eligibility] = await tx.select({
-      open: sql<boolean>`${drops.status} in ('scheduled', 'live') and ${drops.startsAt} <= clock_timestamp()`,
+      open: sql<boolean>`${drops.status} in ('scheduled', 'live') and ${drops.startsAt} <= clock_timestamp() and (select count(*) from public.claims c where c.drop_id = ${outerDropId}) < ${drops.capacity}`,
     }).from(drops).where(eq(drops.id, drop.id));
     if (!eligibility.open)
       throw new QueueError(
@@ -102,18 +103,26 @@ export async function getVisitorQueueSnapshot(
       status: sql<QueueSnapshot["drop"]["status"]>`case when ${drops.status} = 'scheduled' and ${drops.startsAt} <= statement_timestamp() then 'live'::drop_status else ${drops.status} end`,
       visualTheme: drops.visualTheme,
     },
-    canJoin: sql<boolean>`${drops.status} in ('scheduled', 'live') and ${drops.startsAt} <= statement_timestamp()`,
+    canJoin: sql<boolean>`${drops.status} in ('scheduled', 'live') and ${drops.startsAt} <= statement_timestamp() and (select count(*) from public.claims c where c.drop_id = ${drops.id}) < ${drops.capacity}`,
     entry: {
       id: queueEntries.id,
       entryNumber: queueEntries.entryNumber,
-      status: queueEntries.status,
+      status: sql<QueueEntry["status"]>`case when ${queueEntries.status} = 'offered' and (${admissionOffers.expiresAt} <= statement_timestamp() or ${drops.status} = 'ended') then 'expired'::queue_status else ${queueEntries.status} end`,
       joinedAt: queueEntries.joinedAt,
     },
     waitingAhead: sql<number>`(select count(*) from public.queue_entries ahead where ahead.drop_id = ${drops.id} and ahead.status = 'waiting' and ahead.entry_number < ${queueEntries.entryNumber})`.mapWith(Number),
+    serverNow: sql<string>`statement_timestamp()`,
+    soldOut: sql<boolean>`(select count(*) from public.claims c where c.drop_id = ${drops.id}) >= ${drops.capacity}`,
+    offer: { id: admissionOffers.id,
+      status: sql<"active" | "claimed" | "expired">`case when ${admissionOffers.status} = 'active' and (${admissionOffers.expiresAt} <= statement_timestamp() or ${drops.status} = 'ended') then 'expired'::offer_status else ${admissionOffers.status} end`,
+      expiresAt: admissionOffers.expiresAt },
+    claim: { id: claims.id, offerId: claims.offerId, referenceCode: claims.referenceCode, confirmedAt: claims.confirmedAt },
   }).from(drops).leftJoin(
     queueEntries,
     and(eq(queueEntries.dropId, drops.id), eq(queueEntries.visitorId, visitorId)),
   )
+    .leftJoin(admissionOffers, and(eq(admissionOffers.queueEntryId, queueEntries.id), sql`${admissionOffers.id} = (select latest.id from public.admission_offers latest where latest.queue_entry_id = ${queueEntries.id} order by latest.created_at desc, latest.id desc limit 1)`))
+    .leftJoin(claims, eq(claims.queueEntryId, queueEntries.id))
     .where(and(eq(drops.slug, slug), ne(drops.status, "draft")));
   if (!row) throw new QueueError(404, "launch_not_found", "Launch not found.");
   return {
@@ -121,6 +130,9 @@ export async function getVisitorQueueSnapshot(
     canJoin: row.canJoin,
     entry: row.entry ? serializeQueueEntry(row.entry) : null,
     waitingAhead: row.entry ? row.waitingAhead : null,
+    admission: { serverNow: new Date(row.serverNow).toISOString(), soldOut: row.soldOut,
+      offer: row.offer ? { ...row.offer, expiresAt: row.offer.expiresAt.toISOString() } : null,
+      claim: row.claim ? { ...row.claim, confirmedAt: row.claim.confirmedAt.toISOString() } : null },
   };
 }
 

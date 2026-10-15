@@ -3,6 +3,7 @@ import { getVerifiedVisitor, getVerifiedOrganizer } from "@/lib/auth/identity";
 import { queueJoinSchema } from "@/lib/queue";
 import { getDatabase } from "@/server/db/client";
 import { getOwnedQueueStats } from "./stats";
+import { processForVisitor } from "./processing";
 import {
   getVisitorQueueSnapshot,
   getPublishedQueueStats,
@@ -23,12 +24,15 @@ export async function joinQueue(slug: string, input: unknown) {
     throw new QueueError(400, "invalid_request", "Joining does not accept visitor IDs or queue numbers.");
   const database = getDatabase();
   const result = await joinQueueTransaction(database, slug, identity.id);
+  await processForVisitor(database, slug, identity.id);
   const queue = await getVisitorQueueSnapshot(database, slug, identity.id);
   return { queue, created: result.created };
 }
 export async function getMyQueueStatus(slug: string) {
   const identity = await visitor();
-  return getVisitorQueueSnapshot(getDatabase(), slug, identity.id);
+  const database = getDatabase();
+  await processForVisitor(database, slug, identity.id);
+  return getVisitorQueueSnapshot(database, slug, identity.id);
 }
 export async function getPublicQueueStats(slug: string) {
   return getPublishedQueueStats(getDatabase(), slug);

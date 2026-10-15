@@ -8,7 +8,7 @@ import { connectDatabase } from "../../scripts/database.mjs";
 import * as schema from "../../src/server/db/schema.ts";
 import { joinQueueTransaction, getVisitorQueueSnapshot, getPublishedQueueStats } from "../../src/server/admission/queue.ts";
 import { getOwnedQueueStats } from "../../src/server/admission/stats.ts";
-import { processAdmission } from "../../src/server/admission/processing.ts";
+import { processAdmission, processForVisitor } from "../../src/server/admission/processing.ts";
 import { claimOfferTransaction, getVisitorOffer } from "../../src/server/admission/claim.ts";
 
 let client;
@@ -584,4 +584,25 @@ test("scoped scheduler interruption rolls back and retries durable state without
       await tx.unsafe("SET LOCAL ROLE authenticated");
       await assert.rejects(tx.savepoint(sp => sp`select public.nextin_admission_tick(array[${id}::uuid])`), { code: "42501" });
     });
+  }));
+
+test("lazy status processing requires an existing visitor entry and snapshots preserve own proof", async () =>
+  queueFixture(async ({ id, slug }) => {
+    await joinQueueTransaction(queueDatabase, slug, ownerId);
+    await processForVisitor(queueDatabase, slug, randomUUID());
+    assert.equal((await client`select id from public.admission_offers where drop_id = ${id}`).length, 0);
+    await processForVisitor(queueDatabase, slug, ownerId);
+    const offered = await getVisitorQueueSnapshot(queueDatabase, slug, ownerId);
+    assert.equal(offered.admission.offer.status, "active");
+    const confirmed = await claimOfferTransaction(queueDatabase, offered.admission.offer.id, ownerId);
+    const snapshot = await getVisitorQueueSnapshot(queueDatabase, slug, ownerId);
+    assert.deepEqual(snapshot.admission.claim, confirmed.claim);
+    assert.equal(snapshot.admission.soldOut, true);
+    assert.equal(snapshot.canJoin, false);
+    const outsider = await getVisitorQueueSnapshot(queueDatabase, slug, randomUUID());
+    assert.equal(outsider.admission.claim, null);
+    assert.equal(outsider.admission.offer, null);
+    assert.equal(JSON.stringify(outsider).includes(confirmed.claim.referenceCode), false);
+    if (fixtureVisitors.length)
+      await assert.rejects(joinQueueTransaction(queueDatabase, slug, fixtureVisitors[0]), { status: 409 });
   }));

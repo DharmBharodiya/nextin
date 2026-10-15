@@ -100,7 +100,7 @@ async function PublicLaunch({ params }: Props) {
         <div className="queue-preview">
           <ButtonLink href={`/d/${drop.slug}/status`}>Enter waiting room</ButtonLink>
           <p className="field-help">
-            Verify your email to keep one place in line. No invitations are being allocated yet.
+            Verify your email to keep one place in line. Offers are time-limited and require a successful claim.
           </p>
         </div>
       </main>

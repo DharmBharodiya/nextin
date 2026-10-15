@@ -151,3 +151,37 @@ The scoped batch interruption/concurrent-recovery test passed without processing
 unrelated launches. The user enabled pg_cron; `cron:status` independently verified
 it is installed with no Nextin job registered. Activation remains deferred until
 the visitor UI is ready and the recorded job definition has been reviewed.
+
+## Visitor integration
+
+Verified joining and own-entry status reads lazily invoke the same processor only
+for an existing entry belonging to that verified visitor. GET never creates a queue
+entry. It may expire/allocate offers; these transitions remain idempotent and locked.
+The following read is a single SQL snapshot of launch, own entry/latest offer/claim,
+waiting-ahead count, sold-out boolean and database time. No other recipient's proof
+or organizer-only admission metrics are projected. Fully claimed launches reject
+new membership while authorized existing-entry retries retain their record.
+
+The waiting room keeps the approved layout/tokens and now displays actual offers,
+claim loading/error recovery, durable confirmation/reference, expiry and sold-out
+states. A monotonic elapsed-time countdown is anchored to database snapshot time;
+it never authorizes or disables a claim based solely on browser time. The backend
+deadline is authoritative. A validated successful API confirmation can display its
+proof immediately, followed by a private server refresh. Session expiry hides both
+entry and confirmation. Offline/uncertain responses preserve labeled last data.
+
+Visitor validation: lint/types, 110 unit tests, 31 live PostgreSQL tests (two
+CI-only distinct-visitor cases skipped), production build and four relevant
+desktop/mobile browser journeys passed. The new journey exercises actual saved
+waiting membership, UI joining/offer/claim, six concurrent successful retries,
+persistent proof after reload, sold-out confirmation, rejected expired claims,
+expired history and private-session denial. Existing queue persistence, theme,
+offline and organizer-count checks remain; their waiting count now correctly
+becomes zero after one real active offer, also asserted directly in PostgreSQL.
+
+Desktop/mobile/320px screenshots were reviewed. Axe reported no violations on
+the successful rerun. Local checks exposed and fixed an invalid native-main role,
+a duplicated content ID retained by hidden Suspense fallback markup, and a poll
+label that incorrectly implied claiming. Loading has its own landmark ID and valid
+heading; background polls retain accessible content. No axe rule or test is skipped.
+The recurring job remains unregistered pending the remaining verification.

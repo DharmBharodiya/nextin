@@ -6,11 +6,12 @@ import { getPublicDrop } from "@/server/drops/service";
 import { getMyQueueStatus } from "@/server/admission/service";
 import { QueueError } from "@/server/admission/queue";
 import { WaitingRoom } from "@/components/queue/waiting-room";
+import { Heading } from "@/components/ui/typography";
 export const metadata: Metadata = { title: "Your waiting room", robots: { index: false, follow: false } };
 type Props = { params: Promise<{ slug: string }> };
 export default function StatusPage(props: Props) {
   return (
-    <Suspense fallback={<main id="main-content" className="workspace container" role="status">Loading your waiting room…</main>}>
+    <Suspense fallback={<main id="waiting-room-loading" className="workspace container"><Heading as="h1" variant="section">Your waiting room</Heading><p role="status">Loading your waiting room…</p></main>}>
       <VerifiedRoom {...props} />
     </Suspense>
   );

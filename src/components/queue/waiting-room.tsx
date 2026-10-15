@@ -2,8 +2,9 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { queueSnapshotSchema, type QueueSnapshot } from "@/lib/queue";
+import { queueSnapshotSchema, confirmedClaimSchema, type QueueSnapshot } from "@/lib/queue";
 import { formatLaunchDate } from "@/lib/drops";
+import { AdmissionPanel } from "./admission-panel";
 
 function subscribeNetwork(update: () => void) {
   window.addEventListener("online", update);
@@ -18,7 +19,7 @@ const serverNetworkSnapshot = () => true;
 
 export function WaitingRoom({ initial }: { initial: QueueSnapshot }) {
   const [queue, setQueue] = useState(initial);
-  const [operation, setOperation] = useState<"GET" | "POST" | null>(null);
+  const [operation, setOperation] = useState<"GET" | "POST" | "CLAIM" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [authRequired, setAuthRequired] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
@@ -26,19 +27,25 @@ export function WaitingRoom({ initial }: { initial: QueueSnapshot }) {
   const inFlight = useRef(false);
   const controller = useRef<AbortController | null>(null);
   const mounted = useRef(false);
+  const queueRef = useRef(initial);
+  const refreshAfterClaim = useRef(false);
   const slug = initial.drop.slug;
 
-  const requestQueue = useCallback(async (method: "GET" | "POST" = "GET") => {
+  useEffect(() => { queueRef.current = queue; }, [queue]);
+  const requestQueue = useCallback(async (method: "GET" | "POST" | "CLAIM" = "GET") => {
     if (inFlight.current || !navigator.onLine) return;
+    const offer = queueRef.current.admission?.offer;
+    const claiming = method === "CLAIM";
+    if (claiming && offer?.status !== "active") return;
     inFlight.current = true;
     const abort = new AbortController();
     controller.current = abort;
     const timeout = window.setTimeout(() => abort.abort(), 8000);
     setOperation(method);
     try {
-      const response = await fetch(`/api/queue/${slug}`, {
-        method, cache: "no-store", credentials: "same-origin", signal: abort.signal,
-        ...(method === "POST" ? { headers: { "Content-Type": "application/json" }, body: "{}" } : {}),
+      const response = await fetch(claiming ? `/api/offers/${offer!.id}/claim` : `/api/queue/${slug}`, {
+        method: method === "GET" ? "GET" : "POST", cache: "no-store", credentials: "same-origin", signal: abort.signal,
+        ...(method !== "GET" ? { headers: { "Content-Type": "application/json" }, body: "{}" } : {}),
       });
       if (!mounted.current || abort.signal.aborted) return;
       if (response.status === 401) {
@@ -47,17 +54,38 @@ export function WaitingRoom({ initial }: { initial: QueueSnapshot }) {
         return;
       }
       if (response.status === 404) {
+        if (claiming) {
+          setError("This offer is no longer available. Refresh to check your saved status.");
+          refreshAfterClaim.current = true;
+          return;
+        }
         setUnavailable(true);
         setError("This launch is no longer available.");
         return;
       }
       if (!response.ok) {
-        setError(response.status === 409
+        if (claiming && [409, 410].includes(response.status)) refreshAfterClaim.current = true;
+        setError(response.status === 410 ? "This offer has expired. Checking your saved status."
+          : response.status === 409
           ? "This launch is not accepting new entries. Refresh to check its status."
           : "We couldn’t confirm this update. Retry to check your saved place.");
         return;
       }
       const body = await response.json();
+      if (claiming) {
+        const parsed = confirmedClaimSchema.safeParse(body.claim);
+        if (!parsed.success || parsed.data.offerId !== offer!.id) throw new Error("Invalid confirmation response");
+        if (!mounted.current || abort.signal.aborted) return;
+        setQueue(previous => {
+          if (!previous.entry || !previous.admission || previous.admission.offer?.id !== parsed.data.offerId) return previous;
+          return { ...previous, entry: { ...previous.entry, status: "confirmed" },
+            admission: { ...previous.admission, claim: parsed.data,
+              offer: { ...previous.admission.offer, status: "claimed" } } };
+        });
+        setError(null);
+        refreshAfterClaim.current = true;
+        return;
+      }
       const parsed = queueSnapshotSchema.safeParse(body.queue);
       if (!parsed.success || parsed.data.drop.slug !== slug)
         throw new Error("Invalid queue response");
@@ -75,6 +103,13 @@ export function WaitingRoom({ initial }: { initial: QueueSnapshot }) {
       if (mounted.current) setOperation(null);
     }
   }, [slug]);
+
+  useEffect(() => {
+    if (operation !== null || !refreshAfterClaim.current) return;
+    refreshAfterClaim.current = false;
+    const refresh = window.setTimeout(() => void requestQueue(), 0);
+    return () => window.clearTimeout(refresh);
+  }, [operation, requestQueue]);
 
   useEffect(() => {
     mounted.current = true;
@@ -100,6 +135,7 @@ export function WaitingRoom({ initial }: { initial: QueueSnapshot }) {
   }, [online, requestQueue]);
 
   const entry = authRequired || unavailable ? null : queue.entry;
+  const admission = authRequired || unavailable ? undefined : queue.admission;
   const inactive = queue.drop.status === "paused" || queue.drop.status === "ended";
   return (
     <div className={`public-launch public-launch--${queue.drop.visualTheme}`} data-theme={queue.drop.visualTheme === "poster" ? "dark" : "light"}>
@@ -107,11 +143,12 @@ export function WaitingRoom({ initial }: { initial: QueueSnapshot }) {
         <Link href="/" className="wordmark" aria-label="Nextin home">nextin<span aria-hidden="true">↗</span></Link>
         <Link href={`/d/${slug}`} className="text-link">Back to launch</Link>
       </header>
-      <main id="main-content" className="waiting-room container" aria-busy={operation !== null}>
+      <main id="main-content" className="waiting-room container" aria-busy={operation === "POST" || operation === "CLAIM"}>
         <p className="eyebrow">{queue.drop.status} / {queue.drop.title}</p>
-        <h1 className="heading waiting-heading">Your place,<br /><em>kept for you.</em></h1>
+        <h1 className="heading waiting-heading">{admission?.claim ? <>You’re in.<br /><em>Keep your reference.</em></> : <>Your place,<br /><em>kept for you.</em></>}</h1>
         {!online && <p className="form-message" role="status">You’re offline. Your saved place stays with your account. Updates resume when you reconnect.</p>}
         {error && online && <p className="form-message" role="alert">{error}</p>}
+        {admission && <AdmissionPanel admission={admission} busy={operation !== null} claiming={operation === "CLAIM"} online={online} onClaim={() => void requestQueue("CLAIM")} />}
         {authRequired ? (
           <div className="waiting-actions"><ButtonLink href={`/login?next=${encodeURIComponent(`/d/${slug}/status`)}`}>Sign in again</ButtonLink></div>
         ) : unavailable ? (
@@ -121,7 +158,7 @@ export function WaitingRoom({ initial }: { initial: QueueSnapshot }) {
             <p className="eyebrow">Assigned queue number</p>
             <p className="queue-number" data-testid="queue-number" aria-live="polite">#{entry.entryNumber.toLocaleString("en")}</p>
             <div className="waiting-facts">
-              <div><span className="eyebrow">Your status</span><p>Waiting</p></div>
+              <div><span className="eyebrow">Your status</span><p>{entry.status === "waiting" ? "Waiting" : entry.status === "offered" ? "Offer available" : entry.status === "confirmed" ? "Confirmed" : "Offer expired"}</p></div>
               <div><span className="eyebrow">Waiting ahead</span><p>{queue.waitingAhead!.toLocaleString("en")}</p></div>
               <div><span className="eyebrow">Joined</span><time dateTime={entry.joinedAt}>{formatLaunchDate(entry.joinedAt)}</time></div>
             </div>
@@ -129,7 +166,7 @@ export function WaitingRoom({ initial }: { initial: QueueSnapshot }) {
           </section>
         ) : (
           <section className="waiting-empty" aria-label="Join this launch">
-            <p className="waiting-copy">{queue.canJoin ? "One verified account. One place in line. Join when you’re ready." : inactive ? `This launch is ${queue.drop.status}. New entries are closed.` : "The queue opens at the launch time. You haven’t joined yet."}</p>
+            <p className="waiting-copy">{admission?.soldOut ? "No new invitations remain. This launch is sold out." : queue.canJoin ? "One verified account. One place in line. Join when you’re ready." : inactive ? `This launch is ${queue.drop.status}. New entries are closed.` : "The queue opens at the launch time. You haven’t joined yet."}</p>
             <Button onClick={() => void requestQueue("POST")} disabled={!queue.canJoin || !online || operation !== null}>
               {operation === "POST" ? "Saving your place…" : "Join the queue"}
             </Button>
@@ -137,7 +174,7 @@ export function WaitingRoom({ initial }: { initial: QueueSnapshot }) {
         )}
         {inactive && entry && <p className="waiting-copy">This launch is {queue.drop.status}. Your existing queue number is retained.</p>}
         <div className="waiting-footer">
-          <p className="field-help">Invitation offers are not available yet. No invitations are being allocated.</p>
+          <p className="field-help">Admission follows saved FIFO order. Offers are time-limited; confirmation is saved only after a successful claim.</p>
           <Button variant="outline" onClick={() => void requestQueue()} disabled={!online || operation !== null}>
             {operation === "GET" ? "Checking status…" : error ? "Retry status" : "Refresh status"}
           </Button>

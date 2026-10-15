@@ -7,6 +7,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/identity", () => ({ getVerifiedVisitor: visitor, getVerifiedOrganizer: organizer }));
 vi.mock("@/server/admission/stats", () => ({ queueCountFields: {}, getOwnedQueueStats: ownedStats }));
 vi.mock("@/server/db/client", () => ({ getDatabase: database }));
+vi.mock("@/server/admission/processing", () => ({ processForVisitor: vi.fn() }));
 vi.mock("@/server/admission/queue", async (original) => ({
   ...(await original<typeof import("@/server/admission/queue")>()),
   joinQueueTransaction: join, getVisitorQueueSnapshot: snapshot, getPublishedQueueStats: stats,

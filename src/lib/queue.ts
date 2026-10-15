@@ -10,6 +10,14 @@ export type VisitorQueueEntry = {
   joinedAt: string;
 };
 export type QueueCounts = { total: number; waiting: number };
+export const confirmedClaimSchema = z.object({ id: z.uuid(), offerId: z.uuid(), referenceCode: z.uuid(), confirmedAt: z.iso.datetime() });
+export type ConfirmedClaim = z.infer<typeof confirmedClaimSchema>;
+export const admissionSnapshotSchema = z.object({
+  serverNow: z.iso.datetime(), soldOut: z.boolean(),
+  offer: z.object({ id: z.uuid(), status: z.enum(["active", "claimed", "expired"]), expiresAt: z.iso.datetime() }).nullable(),
+  claim: confirmedClaimSchema.nullable(),
+});
+export type AdmissionSnapshot = z.infer<typeof admissionSnapshotSchema>;
 export type QueueSnapshot = {
   drop: {
     slug: string;
@@ -22,6 +30,7 @@ export type QueueSnapshot = {
   canJoin: boolean;
   entry: VisitorQueueEntry | null;
   waitingAhead: number | null;
+  admission?: AdmissionSnapshot;
 };
 
 export const queueSnapshotSchema: z.ZodType<QueueSnapshot> = z.object({
@@ -41,4 +50,7 @@ export const queueSnapshotSchema: z.ZodType<QueueSnapshot> = z.object({
     joinedAt: z.iso.datetime(),
   }).nullable(),
   waitingAhead: z.number().int().nonnegative().nullable(),
-}).refine(value => (value.entry === null) === (value.waitingAhead === null));
+  admission: admissionSnapshotSchema.optional(),
+}).refine(value => (value.entry === null) === (value.waitingAhead === null))
+  .refine(value => !value.admission || (value.entry !== null || (!value.admission.offer && !value.admission.claim)))
+  .refine(value => !value.admission?.claim || (value.admission.claim.offerId === value.admission.offer?.id && value.entry?.status === "confirmed"));
