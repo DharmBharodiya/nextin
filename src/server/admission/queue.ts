@@ -141,7 +141,7 @@ export async function getPublishedQueueStats(database: Database, slug: string) {
   const [stats] = await database.select({
     slug: drops.slug,
     status: sql<QueueSnapshot["drop"]["status"]>`case when ${drops.status} = 'scheduled' and ${drops.startsAt} <= statement_timestamp() then 'live'::drop_status else ${drops.status} end`,
-    canJoin: sql<boolean>`${drops.status} in ('scheduled', 'live') and ${drops.startsAt} <= statement_timestamp()`,
+    canJoin: sql<boolean>`${drops.status} in ('scheduled', 'live') and ${drops.startsAt} <= statement_timestamp() and (select count(*) from public.claims c where c.drop_id = ${drops.id}) < ${drops.capacity}`,
     total: sql<number>`count(${queueEntries.id})`.mapWith(Number),
     waiting: sql<number>`count(${queueEntries.id}) filter (where ${queueEntries.status} = 'waiting')`.mapWith(Number),
   }).from(drops).leftJoin(queueEntries, eq(queueEntries.dropId, drops.id))

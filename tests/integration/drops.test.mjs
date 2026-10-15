@@ -599,6 +599,10 @@ test("lazy status processing requires an existing visitor entry and snapshots pr
     assert.deepEqual(snapshot.admission.claim, confirmed.claim);
     assert.equal(snapshot.admission.soldOut, true);
     assert.equal(snapshot.canJoin, false);
+    const publicStats = await getPublishedQueueStats(queueDatabase, slug);
+    assert.equal(publicStats.canJoin, false);
+    assert.equal(publicStats.total, 1);
+    assert.equal(JSON.stringify(publicStats).includes(confirmed.claim.referenceCode), false);
     const outsider = await getVisitorQueueSnapshot(queueDatabase, slug, randomUUID());
     assert.equal(outsider.admission.claim, null);
     assert.equal(outsider.admission.offer, null);

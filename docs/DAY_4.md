@@ -263,3 +263,16 @@ Validation passed lint, types, 115 unit tests, 36 live PostgreSQL tests (three
 distinct-visitor cases reserved for disposable CI), production build and all 24
 desktop/mobile browser tests, including the existing authentication, launch builder,
 share studio, public-page/PNG and offline queue journeys.
+
+## Public eligibility consistency
+
+Final review found the existing public aggregate endpoint still used Day 3's
+start/state-only eligibility. It now also checks confirmed inventory, matching
+verified joining, private status and owner metrics when a launch is fully claimed.
+The PostgreSQL snapshot test asserts this and retains aggregate/privacy checks.
+The homepage keeps its approved headline/layout and development status, while its
+small availability note now reflects working timed offers and confirmations.
+
+Validation passed lint, types, all 115 unit tests, 36 live PostgreSQL tests (three
+disposable-CI-only cases skipped), production build and all ten affected public
+page/homepage desktop/mobile browser tests. No existing test was removed.
