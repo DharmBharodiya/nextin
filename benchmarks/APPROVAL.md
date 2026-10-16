@@ -47,6 +47,13 @@ Allow one owner/fixture canary before each run (13 additional requests outside
 measurement). Fresh launches isolate repetitions; fresh joins never reuse a
 visitor/drop pair. No account creation/sign-in is included in throughput timing.
 
+The maximum planned dataset is 4,605 queue entries across those 13 launches over
+the whole baseline. Each run is verified and its launch cleaned before the next
+fixture; accounts remain for reuse. All offers use the same 600-second TTL. Fresh
+join drops have capacity one; admission has 1,000; claim retries have one; polling
+has capacity 66 with 33 confirmed, 33 offered and 34 waiting visitors. These are
+fixture plans, not results. Cleanup retains run budgets and immutable evidence.
+
 Stop on authorization failure, a mismatched target/build, foreign records, stale
 sessions, any invariant violation, or configured error thresholds. Record failed
 and dropped iterations honestly. k6 abort does not prove outstanding SQL was

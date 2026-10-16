@@ -17,7 +17,7 @@ let database;
 let stage = "approval";
 try {
   const [command, scenario] = process.argv.slice(2);
-  if (!["migrate", "provision", "fixture", "cleanup"].includes(command)) throw new Error("Unknown setup command");
+  if (!["migrate", "provision", "fixture", "cleanup", "cleanup-drops"].includes(command)) throw new Error("Unknown setup command");
   const config = readBenchmarkEnvironment();
   const approval = readApproval(config);
   if (migrationDigest() !== approval.migrationDigest) throw new Error("Reviewed migration sources changed");
@@ -123,22 +123,26 @@ try {
     console.log(`Prepared scoped fixture ${runId} (${scenario}); not yet executed.`);
   } else {
     stage = "recorded fixture cleanup";
+    if (registry.drops.some(record => ["running", "validating"].includes(record.status))) throw new Error("Wait for the active workload before cleanup");
     for (const record of registry.drops) {
       await removeBenchmarkDrop(database, record.plan);
       record.status = "cleaned"; save();
     }
     const [remaining] = await database`select (select count(*)::int from public.drops) as drops, (select count(*)::int from public.queue_entries) as entries`;
     if (remaining.drops || remaining.entries) throw new Error("Unrelated data remains; refusing Auth cleanup");
-    const admin = createClient(config.supabaseURL, config.adminKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    for (const account of registry.accounts) {
-      const found = await authRequest(() => admin.auth.admin.getUserById(account.id));
-      if (found.error?.status === 404) continue;
-      if (found.error || !ownedAuthFixture(found.data?.user, account, approval.scope)) throw new Error("Unowned fixture; refusing deletion");
-      const removed = await authRequest(() => admin.auth.admin.deleteUser(account.id));
-      if (removed.error) throw new Error("Scoped Auth cleanup failed");
-      account.cookies = []; delete account.password; delete account.expiresAt; save();
+    if (command === "cleanup") {
+      const admin = createClient(config.supabaseURL, config.adminKey, { auth: { persistSession: false, autoRefreshToken: false } });
+      for (const account of registry.accounts) {
+        const found = await authRequest(() => admin.auth.admin.getUserById(account.id));
+        if (found.error?.status === 404) continue;
+        if (found.error || !ownedAuthFixture(found.data?.user, account, approval.scope)) throw new Error("Unowned fixture; refusing deletion");
+        const removed = await authRequest(() => admin.auth.admin.deleteUser(account.id));
+        if (removed.error) throw new Error("Scoped Auth cleanup failed");
+        account.cookies = []; delete account.password; delete account.expiresAt; save();
+      }
     }
-    console.log("Only recorded benchmark launches and scope-verified Auth fixtures cleaned. No reset/truncate.");
+    console.log(command === "cleanup" ? "Recorded launches and scope-verified Auth fixtures cleaned. No reset/truncate."
+      : "Recorded launches cleaned; verified accounts retained for the next fresh repetition. No reset/truncate.");
   }
 } catch (error) { reportBenchmarkFailure(error, stage); }
 finally { await database?.end({ timeout: 1 }); }

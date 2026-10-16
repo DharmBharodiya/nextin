@@ -353,6 +353,46 @@ before the next subfeature. No Day 5 required CI failures have occurred so far.
 | Scoped fixtures and invariants | `12c40ef4be93e35c0574d6fa5e2c3105e8a8cd4b` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38848547572) |
 | Approval-gated setup | `85025efcf71a1e4c20161117a42b3b594bfed0eb` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38849135366) |
 | Isolated production app | `dd7624776d4985023da434ced0928a8a81129cef` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38849817854) |
+| Guarded measurement runner | `52df57988dfa447ab0511193cc272833c2440226` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38850760951) |
 
-The measurement-runner commit containing this section is verified separately after
-push and its SHA/run URL reported in delivery. Main has not been merged.
+The final validation/cleanup checkpoint is verified separately after push and its
+SHA/run URL reported in delivery. This feature branch has not been merged into main.
+
+## Product and integration verification
+
+All 24 existing desktop/mobile Playwright cases passed in the final local run,
+including real confirmed-account sign-in/logout, launch create/edit/publish/share,
+private draft visibility, verified joining, offline recovery, claims/retries,
+expiry, owner inventory and safe pause/close/capacity edits. Existing axe and 320px
+checks passed. Desktop offer, narrow mobile expiry and organizer screenshots were
+visually reviewed; approved typography/layout/colors remain unchanged.
+
+The first browser invocation was 14 passed/10 failed: development `.env.local`
+was missing `DATABASE_SSL_CA_PATH`. The existing valid original CA restored full
+verified TLS/hostname connectivity. The user restored that setting; a fresh
+read-only check without override passed. The full 24-case rerun used that same
+original CA through a temporary process setting. Neither TLS nor assertions were
+weakened, and the initial failed run is not counted as passing. Cleanup remained
+limited to test-created development launches; no live Auth users were created.
+
+Benchmark setup remains untouched. A separate launch-only cleanup command allows
+fresh datasets between repetitions without reprovisioning accounts or resetting
+run budgets. It refuses active workloads; full cleanup additionally verifies Auth
+scope. No global vacuum, table reset or counter reset is performed. Provider cache,
+autovacuum and shared Windows resource variation remain measurement limitations.
+
+No Day 5 migrations were added. Existing nine migrations remain pending only in
+the new benchmark project. Actual baseline, optimization comparisons and deployment
+headroom are not measured yet. Approve the exact proposal before those operations;
+the original development environment is excluded from benchmark traffic.
+
+| Validation | Actual result |
+| --- | --- |
+| ESLint, TypeScript, production build | Passed locally and in required CI. |
+| Full unit suite | 177 passed across 20 files. |
+| Real PostgreSQL CI | Existing transaction/concurrency/authorization suite and three added fixture cases passed. |
+| Live desktop/mobile Playwright | 24 passed in the final rerun; initial 14/10 failure retained above. |
+| Accessibility and responsive review | Existing axe, keyboard/reduced-motion and 320px checks passed; screenshots reviewed. |
+| k6 offline inspection | Seven bounded profiles parsed with checksum-verified v2.3.0; no traffic. |
+| Benchmark project | Read-only verified TLS/hostname, empty separate project, nine pending migrations, Cron disabled. |
+| Actual load / optimization comparison | Not executed; awaiting explicit approval. No performance numbers or improvements claimed. |

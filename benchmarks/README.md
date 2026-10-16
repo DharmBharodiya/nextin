@@ -101,6 +101,15 @@ launches by ID/owner/slug, then verifies no unrelated data remains before deleti
 scope-verified Auth fixtures. Partial setup/cleanup is resumable; no reset/truncate.
 Stop and inspect failures rather than broadening a query or raising a budget silently.
 
+Use `node benchmarks/prepare.mjs cleanup-drops` after a completed run and before
+preparing the next one. It removes only recorded launches and retains the verified
+account/session pool. Run slots stay consumed; data cleanup does not reset budgets.
+Both cleanup commands refuse an active validating/running workload. After all
+evidence is saved, `cleanup` also removes scope-verified test accounts. Interrupted
+run records require investigation/recovery before cleanup. Dead tuples, provider
+autovacuum and cache warming are recorded comparison limitations; no shared vacuum,
+stats reset or destructive database reset is performed.
+
 ## Separate production app
 
 After setup approval, run `node benchmarks/app.mjs build`. It creates a clean,
