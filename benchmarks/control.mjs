@@ -1,0 +1,56 @@
+import { readFileSync, writeFileSync, mkdirSync, renameSync } from "node:fs";
+import { resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { readMigrationFiles } from "drizzle-orm/migrator";
+import { profiles } from "./workloads.mjs";
+import { BenchmarkConfigurationError } from "./config.mjs";
+
+const reject = message => { throw new BenchmarkConfigurationError(message); };
+export function validateApproval(approval, targetFingerprint, now = Date.now()) {
+  if (approval?.version !== 1 || approval.approved !== true || approval.targetFingerprint !== targetFingerprint ||
+      !/^[a-f0-9]{64}$/.test(targetFingerprint) || approval.appOrigin !== "http://localhost:3200" ||
+      !/^nextin-bench-[a-z0-9-]{8,40}$/.test(approval.scope) || approval.cron !== "disabled" ||
+      approval.allowMigrations !== true || approval.allowAuthFixtures !== true || approval.allowCleanup !== true || !/^[a-f0-9]{64}$/.test(approval.migrationDigest) ||
+      typeof approval.confirmation !== "string" || !approval.confirmation.trim())
+    reject("Explicit isolated target, migration, fixture and cleanup approval is required.");
+  if (!Number.isFinite(Date.parse(approval.expiresAt)) || Date.parse(approval.expiresAt) <= now || Date.parse(approval.expiresAt) > now + 7 * 86400000 ||
+      !Number.isInteger(approval.maxAccounts) || approval.maxAccounts < 4 || approval.maxAccounts > 1001 ||
+      !Number.isInteger(approval.maxRuns) || approval.maxRuns < 1 || approval.maxRuns > 13 ||
+      !Number.isInteger(approval.maxAuthRequests) || approval.maxAuthRequests < 1 || approval.maxAuthRequests > 8008 ||
+      !Array.isArray(approval.scenarios) || approval.scenarios.length === 0 ||
+      approval.scenarios.some(name => !Object.hasOwn(profiles, name)))
+    reject("Approval must have an unexpired, bounded account/run/auth-request/scenario budget.");
+  return approval;
+}
+export function migrationDigest() {
+  return createHash("sha256").update(JSON.stringify(readMigrationFiles({ migrationsFolder: "./drizzle" })
+    .map(file => [file.folderMillis, file.hash]))).digest("hex");
+}
+
+export function readApproval(config) {
+  let approval;
+  try { approval = JSON.parse(readFileSync(".benchmarks/approval.json", "utf8")); }
+  catch { reject("No readable .benchmarks/approval.json; wait for explicit target/workload approval."); }
+  return validateApproval(approval, config.fingerprint);
+}
+export function privateDirectory(scope) {
+  if (!/^nextin-bench-[a-z0-9-]{8,40}$/.test(scope)) reject("Invalid benchmark scope.");
+  const directory = resolve(".benchmarks", scope);
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  return directory;
+}
+export function writePrivateJSON(path, data) {
+  writeFileSync(`${path}.tmp`, JSON.stringify(data, null, 2), { mode: 0o600 });
+  renameSync(`${path}.tmp`, path);
+}
+export function ownedAuthFixture(user, account, scope) {
+  return user?.id === account.id && user.email === account.email && user.app_metadata?.nextin_benchmark_scope === scope;
+}
+
+// Deliberate allowlist: never inherit developer credentials, elevated keys, Node TLS
+// overrides, HTTP debug settings or arbitrary k6 overrides into child processes.
+/** @param {Record<string, string | undefined>} environment */
+export function childEnvironment(environment = process.env) {
+  return Object.fromEntries(["PATH", "Path", "SystemRoot", "WINDIR", "ComSpec", "PATHEXT", "TEMP", "TMP", "USERPROFILE", "HOME", "LANG"]
+    .filter(name => typeof environment[name] === "string").map(name => [name, environment[name]]));
+}

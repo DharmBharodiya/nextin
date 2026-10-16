@@ -270,3 +270,27 @@ at sampled instants, not a continuous proof or hosted CPU measurement.
 Local lint, TypeScript, syntax checks and all 26 focused benchmark unit cases
 passed. The three new real-PostgreSQL fixture cases await the required CI run;
 they have not been run against the hosted target.
+
+Fixture/observation commit `12c40ef4be93e35c0574d6fa5e2c3105e8a8cd4b` passed
+[38848547572](https://github.com/DharmBharodiya/nextin/actions/runs/38848547572),
+independently verified through the authenticated API. All three new PostgreSQL
+fixture cases ran in disposable CI; hosted setup remains untouched.
+
+## Approval-gated setup checkpoint
+
+Setup commands require explicit, unexpired approval for the matching target and
+reviewed migration digest, with hard account/run/Auth-request budgets and disabled
+Cron. Planned test IDs are saved before external creation; existing users must
+match server-owned scope metadata. Admin credentials stay in the setup process.
+Real password grants produce SSR cookies outside measurement and are paced at least
+2.25 seconds apart. Cleanup uses recorded launch scopes and verified test users.
+Private registries/session/password files are ignored and excluded from CI uploads.
+
+The proposed bounded baseline and nine-migration explanation are reviewable in
+[benchmarks/APPROVAL.md](../benchmarks/APPROVAL.md). No approval record has been
+created. A negative invocation confirmed setup refuses to proceed without one;
+it returned the expected nonzero status before any network/database operation.
+
+Local lint, TypeScript, setup syntax, 29 focused benchmark cases and traffic-free
+claim-scenario inspection passed. Hosted Admin provisioning/resume/cleanup is not
+claimed as tested yet; it requires the explicit approved setup and real target.

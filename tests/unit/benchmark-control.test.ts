@@ -1,0 +1,28 @@
+// @vitest-environment node
+import { expect, it } from "vitest";
+import { validateApproval, ownedAuthFixture, childEnvironment } from "../../benchmarks/control.mjs";
+const now = Date.UTC(2026, 9, 15);
+const approval = () => ({ version: 1, approved: true, targetFingerprint: "a".repeat(64), appOrigin: "http://localhost:3200",
+  scope: "nextin-bench-offline-test", cron: "disabled", allowMigrations: true, allowAuthFixtures: true, allowCleanup: true,
+  confirmation: "Offline unit fixture only", expiresAt: new Date(now + 86400000).toISOString(), maxAccounts: 1001, maxRuns: 13,
+  maxAuthRequests: 8008, migrationDigest: "c".repeat(64), scenarios: ["smoke", "sustained"] });
+it("requires explicit matching approval with finite budgets, expiry and allowed scenarios", () => {
+  expect(validateApproval(approval(), "a".repeat(64), now).maxRuns).toBe(13);
+  for (const mismatch of [{ approved: false }, { targetFingerprint: "b".repeat(64) }, { cron: "enabled" }, { allowCleanup: false },
+    { confirmation: "" }, { expiresAt: new Date(now - 1).toISOString() }, { maxAccounts: 1002 }, { maxRuns: 14 },
+    { maxAuthRequests: 8009 }, { scenarios: ["unknown"] }, { scope: "../../production" }, { migrationDigest: "" }])
+    expect(() => validateApproval({ ...approval(), ...mismatch }, "a".repeat(64), now)).toThrow();
+});
+it("only recognizes a recorded account with the exact server-owned scope tag and email", () => {
+  const account = { id: "recorded-id", email: "recorded@example.test" };
+  const user = { ...account, app_metadata: { nextin_benchmark_scope: "owned-scope" } };
+  expect(ownedAuthFixture(user, account, "owned-scope")).toBe(true);
+  expect(ownedAuthFixture({ ...user, id: "other" }, account, "owned-scope")).toBe(false);
+  expect(ownedAuthFixture({ ...user, email: "other@example.test" }, account, "owned-scope")).toBe(false);
+  expect(ownedAuthFixture(user, account, "another-scope")).toBe(false);
+});
+it("never inherits elevated credentials, test secrets or security/debug overrides into app/k6 children", () => {
+  const environment = childEnvironment({ PATH: "fixture-path", SystemRoot: "fixture-root", BENCHMARK_SUPABASE_ADMIN_KEY: "private",
+    DATABASE_URL: "private", E2E_TEST_PASSWORD: "private", NODE_OPTIONS: "--insecure", NODE_TLS_REJECT_UNAUTHORIZED: "0", K6_HTTP_DEBUG: "full" });
+  expect(environment).toEqual({ PATH: "fixture-path", SystemRoot: "fixture-root" });
+});

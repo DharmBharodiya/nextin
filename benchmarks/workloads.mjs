@@ -22,18 +22,11 @@ export function workload(name) {
 }
 
 const uuid = value => typeof value === "string" && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
-export function validateWorkloadFixture(fixture, name, approvedTarget, now = Date.now()) {
-  const profile = workload(name);
-  if (fixture?.version !== 1 || !/^nextin-bench-[a-z0-9-]{8,64}$/.test(fixture.runId) ||
-      !/^[a-f0-9]{64}$/.test(fixture.targetFingerprint) || fixture.targetFingerprint !== approvedTarget ||
-      fixture.appOrigin !== "http://localhost:3200" || fixture.scenario !== name ||
-      !/^[a-f0-9]{40}$/.test(fixture.appCommit)) throw new Error("Fixture does not match the explicitly approved isolated target/scenario.");
-  if (!uuid(fixture.drop?.id) || !new RegExp(`^${fixture.runId}-[a-z0-9-]+$`).test(fixture.drop?.slug))
-    throw new Error("Fixture launch must belong to this benchmark run.");
-  if (!Array.isArray(fixture.actors) || fixture.actors.length !== profile.actors || !fixture.owner)
+export function validateVerifiedActors(profile, owner, actors, now = Date.now()) {
+  if (!Array.isArray(actors) || actors.length !== profile.actors || !owner)
     throw new Error("Fixture must contain the exact verified actor budget.");
   const identities = new Set();
-  for (const actor of [fixture.owner, ...fixture.actors]) {
+  for (const actor of [owner, ...actors]) {
     if (!uuid(actor?.id) || identities.has(actor.id) ||
         !Number.isFinite(actor.expiresAt) || actor.expiresAt * 1000 < now + (profile.deadlineSeconds + 120) * 1000 ||
         !Array.isArray(actor.cookies) || actor.cookies.length === 0 || actor.cookies.length > 8 ||
@@ -42,6 +35,16 @@ export function validateWorkloadFixture(fixture, name, approvedTarget, now = Dat
       throw new Error("Fixture needs distinct, valid SSR sessions lasting beyond the workload.");
     identities.add(actor.id);
   }
+}
+export function validateWorkloadFixture(fixture, name, approvedTarget, now = Date.now()) {
+  const profile = workload(name);
+  if (fixture?.version !== 1 || !/^nextin-bench-[a-z0-9-]{8,64}$/.test(fixture.runId) ||
+      !/^[a-f0-9]{64}$/.test(fixture.targetFingerprint) || fixture.targetFingerprint !== approvedTarget ||
+      fixture.appOrigin !== "http://localhost:3200" || fixture.scenario !== name ||
+      !/^[a-f0-9]{40}$/.test(fixture.appCommit)) throw new Error("Fixture does not match the explicitly approved isolated target/scenario.");
+  if (!uuid(fixture.drop?.id) || !new RegExp(`^${fixture.runId}-[a-z0-9-]+$`).test(fixture.drop?.slug))
+    throw new Error("Fixture launch must belong to this benchmark run.");
+  validateVerifiedActors(profile, fixture.owner, fixture.actors, now);
   if (name === "claims" && !uuid(fixture.drop.offerId)) throw new Error("Claim workload requires a real recipient offer.");
   return profile;
 }

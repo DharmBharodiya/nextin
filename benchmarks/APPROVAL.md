@@ -1,0 +1,61 @@
+# Proposed isolated baseline — approval pending
+
+This is the concrete setup/workload proposal, not permission to execute it.
+
+Target: the new empty Supabase project in ignored `.env.benchmark.local`, separate
+from development, with fingerprint
+`684b7a15088d651412e101e61b8caddcf262623cb66cb2a894c8e1ad92e7f1ce`.
+App: a separate production build on `http://localhost:3200`, from a committed,
+CI-passing revision. Read-only verification passed verified TLS/hostname, email
+confirmation, PostgreSQL 17.11/READ COMMITTED, zero users/drops and no Cron.
+
+## Setup to approve
+
+- Apply the existing nine reviewed migrations, without editing them. They create
+  launches, queues, offers/claims, owner/visitor RLS and client-write restrictions,
+  FIFO/expiry/claim functions, immutable proofs, capacity locks/constraints and the
+  READ COMMITTED guard. No reset, truncate, Auth-table rebuild or Cron installation.
+  Reviewed migration-set SHA-256:
+  `cf7c7a380c39a452b1d599567936fb381edf440182cee21cbfcb6fefe8d6f3ea`.
+- Create at most 1,001 run-tagged confirmed test accounts (one owner plus 1,000
+  visitors) through Supabase Admin in this project only. These are real test
+  sessions with administrative email confirmation, not a mailbox-delivery test.
+  Password sign-ins are paced at least 2.25 seconds apart, outside timing.
+- Permit at most 8,008 Auth setup/verification/cleanup requests, including resumes
+  and session renewal. Stop on provider limits/errors; do not relax Auth limits.
+- Create at most 13 scoped launches: one three-join smoke and two repetitions of
+  each of the six profiles below. A failed attempt consumes its slot. No unbounded
+  retry loop or automatic extra optimization workload is authorized.
+- Keep Cron disabled for every repetition; use the existing server processing
+  paths. Do not change the original development project's data, settings or Cron.
+- Clean up only recorded launches and scope-verified test accounts after evidence
+  collection. No unrelated data deletion or table reset.
+
+## Bounded application traffic
+
+| Profile | Budget per repetition |
+| --- | --- |
+| Sequential | 100 fresh joins, one VU, maximum 3m + 10s grace. |
+| Sustained | 1,000 fresh joins at 1,000/min for 1m; 50 preallocated/max 100 VUs; 10s grace. |
+| Burst | 100 fresh joins, 100 VUs, maximum 1m + 10s grace. |
+| Admission | Seed 1,000 waiting entries; 100 existing publish/resume requests, ten owner VUs; max 2m + 10s grace. |
+| Claim retries | One real offer; 100 requests from twenty recipient VUs; max 1m + 10s grace. Require one new claim and 99 stable retries. |
+| Polling | 100 saved visitors, 600 requests, ten-second sleeps; max 90s + 10s grace. |
+
+Two repetitions total 4,000 timed application requests plus the three-request smoke.
+Allow one owner/fixture canary before each run (13 additional requests outside
+measurement). Fresh launches isolate repetitions; fresh joins never reuse a
+visitor/drop pair. No account creation/sign-in is included in throughput timing.
+
+Stop on authorization failure, a mismatched target/build, foreign records, stale
+sessions, any invariant violation, or configured error thresholds. Record failed
+and dropped iterations honestly. k6 abort does not prove outstanding SQL was
+cancelled; retain evidence and verify consistent state before cleanup/recovery.
+
+Capture raw k6 summaries, scoped inventory, database counter/lock samples and app/
+generator resources where measurable. Hosted database CPU/memory remains unavailable
+without provider metrics. A local app/generator sharing Windows is a documented
+limitation. No optimization or improvement percentage is claimed before measurement.
+
+Only after explicit user approval, record its source, expiry and these bounds in
+ignored `.benchmarks/approval.json`; setup/runner commands require that record.

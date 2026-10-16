@@ -79,3 +79,24 @@ uniqueness, immutable claim coherence/deadlines and FIFO in one SQL snapshot. It
 separate contention samples contain counts only and never reset database stats.
 The fixture SQL is tested using six disposable CI identities; hosted Auth/account
 creation and benchmark execution remain gated separately.
+
+## Approved setup commands
+
+Review [the concrete approval proposal](APPROVAL.md) first. After explicit consent,
+record the matching target fingerprint, migration digest, scope, expiry, allowed
+scenarios and finite budgets in ignored `.benchmarks/approval.json`. No approved
+record exists initially. Missing, expired or mismatched approval fails before network.
+
+Run `node benchmarks/prepare.mjs migrate`, then `provision`, then `fixture <profile>`.
+Provision uses Admin only for recorded, tagged test accounts and generates real
+confirmed SSR sessions with paced password grants. Generated IDs/passwords are
+recorded privately before external creation so an interruption can be resumed.
+Existing users must match recorded ID/email and server-owned scope metadata.
+Session lifetime is checked before seeding. Setup creates no app load or Cron job.
+
+The fixture command returns a private run identifier for the guarded runner. It
+records a run before creation, creates one launch atomically and never reuses its
+visitor/drop pairs. `node benchmarks/prepare.mjs cleanup` deletes only recorded
+launches by ID/owner/slug, then verifies no unrelated data remains before deleting
+scope-verified Auth fixtures. Partial setup/cleanup is resumable; no reset/truncate.
+Stop and inspect failures rather than broadening a query or raising a budget silently.
