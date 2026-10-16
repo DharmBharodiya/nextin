@@ -40,3 +40,35 @@ count duplicate requests as fresh joins to work around this limit.
 
 Sources: [Supabase rate limits](https://supabase.com/docs/guides/auth/rate-limits),
 [k6 arrival rates](https://grafana.com/docs/k6/latest/using-k6/scenarios/executors/constant-arrival-rate/).
+
+## Reproducible workloads
+
+`workloads.mjs` defines smoke plus the six Day 5 profiles. Sustained uses one minute
+at 1,000 new joins/minute on one drop, 50 preallocated VUs and at most 100 VUs.
+It needs 1,000 distinct prepared visitors plus an organizer. This replaces the
+initial two-minute/2,000-visitor proposal to keep paced password sessions valid
+without changing provider limits. Each repetition uses a fresh drop and the same
+visitor pool; no visitor/drop pair repeats. Record session preparation time.
+
+The other budgets are 100 sequential joins, 100 simultaneous joins, 100 publish
+requests across ten VUs authenticated as the same organizer, 100 claim requests
+across twenty recipient VUs, and 600 polls across 100 visitors with ten-second sleeps.
+Admission seeds 1,000 waiting entries; its HTTP request rate is not admission
+throughput. Polling uses real waiting/offered/confirmed fixtures. All executors have
+fixed maximum durations. Smoke is three real joins after approval.
+
+`nextin.k6.js` accepts only an explicitly matching target fingerprint and a manifest
+of real confirmed SSR sessions, with enough token lifetime for the full run plus
+two minutes. It aborts on authentication errors and application failures. A 200
+join is counted separately and fails a fresh-join workload. Dropped sustained
+iterations fail the target-rate check. Claims must create exactly once; hashed
+proof samples can be compared without writing confirmation references to logs.
+
+Use pinned k6 v2.3.0. Offline `k6 inspect --execution-requirements` with explicit flags
+`--env NEXTIN_BENCHMARK_INSPECT=1 --env NEXTIN_BENCHMARK_SCENARIO=<profile>` validates
+options without fixtures or network. Inspect does not inherit shell variables by
+default. Running in inspection mode aborts before HTTP. Actual
+execution requires approved fixture setup and the runner; never run it against the
+ordinary dev server. Credentials/session artifacts belong only in ignored
+`.benchmarks/`, which is excluded from Git and CI browser artifacts. Full URLs,
+participant identities, cookie values and response dumps are excluded from metrics.

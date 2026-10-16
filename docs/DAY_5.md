@@ -91,7 +91,7 @@ privileged browser credential or benchmark-only production endpoint is introduce
 
 Preparation/authentication runs outside timing. Every fresh join uses a distinct
 verified visitor/drop pair; duplicate retries cannot masquerade as throughput.
-Initial proposal needs up to 2,000 distinct prepared visitor sessions plus an
+The revised proposal needs 1,000 distinct prepared visitor sessions plus an
 organizer, with fresh uniquely scoped launches per run. Exact provisioning and
 workload budgets remain subject to target approval. Cron state, TTL, capacities,
 pool size, app build and dataset must be recorded and held constant for comparisons.
@@ -100,7 +100,7 @@ All cleanup binds only run-created identifiers; no database reset/truncate.
 | Scenario | Initial bounded proposal | Evidence |
 | --- | --- | --- |
 | Sequential joins | One VU, 100 fresh joins, maximum three minutes. | Server-assigned order, 201 count, latency and persisted entries. |
-| Sustained joins | 1,000 iterations/minute for two minutes; 50 preallocated, maximum 100 VUs; one new join per iteration. | Achieved unique joins/minute, dropped iterations, RPS, latency and errors. |
+| Sustained joins | 1,000 iterations/minute for one minute; 50 preallocated, maximum 100 VUs; one new join per iteration. | Achieved unique joins/minute, dropped iterations, RPS, latency and errors. |
 | Burst joins | 100 VUs, one distinct join each, maximum one minute. | Hot-drop lock contention, unique positions and no overselling. |
 | Concurrent admission | Ten organizer VUs call the existing idempotent publish/resume path against seeded waiting entries; bounded request/iteration budget. | Actual offers created per elapsed time from database deltas, separately from HTTP throughput. |
 | Claim retries | Twenty VUs retry one valid recipient offer with a fixed request budget. | One created claim, identical proof on retries, no duplicates/overselling. |
@@ -152,7 +152,7 @@ coverage using the existing approved design. No redesign is planned.
 | Source and coverage audit | Completed; findings above are not performance measurements. |
 | Day 5 local baseline | Lint, TypeScript, 115 unit tests and production build passed; no hosted database fixtures or benchmarks executed. |
 | Audit/proposal checkpoint CI | `d4556042c3a19949c8c23fde99d71ee2788c6241`, [38776516480](https://github.com/DharmBharodiya/nextin/actions/runs/38776516480): required validate passed, independently verified via authenticated API. |
-| Benchmark target and load authorization | User selected a new benchmark-only Supabase project plus local app; actual configuration verification and explicit fixture/load approval remain pending. |
+| Benchmark target and load authorization | Separate empty Supabase project passed read-only verification; explicit fixture/load approval remains pending. |
 | k6 workloads / actual measurements | Not run; no performance numbers available. |
 | Optimizations / before-after comparison | None; awaiting measured bottlenecks. |
 
@@ -214,3 +214,35 @@ then PostgreSQL rejected authentication (`28P01`). No database metadata, migrati
 fixture or load operation succeeded. Requested a corrected benchmark-only session
 pooler URL; connectivity remains unverified. Local lint, types and all 13 focused
 configuration tests passed.
+
+The corrected connection passed read-only preflight: PostgreSQL 17.11, READ
+COMMITTED, verified certificate/hostname, required email confirmation, zero users,
+zero drops, nine pending migrations, no installed Cron or active jobs. Target
+fingerprint is `684b7a15088d651412e101e61b8caddcf262623cb66cb2a894c8e1ad92e7f1ce`.
+No setup/load authorization is inferred from this successful connection.
+
+Target safeguard commit `752118a816cb531567aaa15db158d21538f4da2a` passed
+[38846969694](https://github.com/DharmBharodiya/nextin/actions/runs/38846969694),
+independently verified through the authenticated API before workload implementation.
+
+## Workload definition checkpoint
+
+The six bounded k6 profiles plus a three-join smoke are implemented. Fixture guards
+require real, distinct, sufficiently long-lived SSR sessions and the matching
+approved target. Fresh joins count 201 separately from retries; sustained dropped
+iterations fail the target-rate check. Proof metrics contain hashes, not claim
+references. Session artifacts use ignored `.benchmarks/`, outside CI uploads.
+
+The concrete sustained proposal is now one minute, 1,000 distinct visitors on one
+drop, 50 preallocated/max 100 VUs. The initial two-minute proposal would require
+2,000 paced password sign-ins and risk early session expiry. This smaller bounded
+baseline keeps the requested arrival rate without relaxing provider security;
+repetitions use fresh drops with identical controls. Approval remains pending.
+
+Local lint, TypeScript and 24 focused benchmark tests passed. Official k6 v2.3.0
+Windows binary was SHA-256 verified and all seven profiles passed traffic-free
+inspection. CI adds the same inspection with the checksum-pinned Linux binary;
+no hosted secrets or application load are needed in CI. Inspect requires explicit
+`--env` flags; the initial shell-variable invocation failed safely before execution
+and was corrected. No k6 load test has run.
+The full local unit suite also passed: 167 tests across 17 files.
