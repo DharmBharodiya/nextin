@@ -104,6 +104,8 @@ Stop and inspect failures rather than broadening a query or raising a budget sil
 Use `node benchmarks/prepare.mjs cleanup-drops` after a completed run and before
 preparing the next one. It removes only recorded launches and retains the verified
 account/session pool. Run slots stay consumed; data cleanup does not reset budgets.
+Setup and execution both enforce one smoke and at most two attempts per other
+profile; an unused total slot cannot authorize extra sustained traffic.
 Both cleanup commands refuse an active validating/running workload. After all
 evidence is saved, `cleanup` also removes scope-verified test accounts. Interrupted
 run records require investigation/recovery before cleanup. Dead tuples, provider

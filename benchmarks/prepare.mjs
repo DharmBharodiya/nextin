@@ -8,7 +8,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { readBenchmarkEnvironment, connectBenchmarkDatabase, reportBenchmarkFailure } from "./config.mjs";
-import { readApproval, privateDirectory, writePrivateJSON, ownedAuthFixture, migrationDigest, readAppState } from "./control.mjs";
+import { readApproval, privateDirectory, writePrivateJSON, ownedAuthFixture, migrationDigest, readAppState, assertRunBudget } from "./control.mjs";
 import { workload, validateWorkloadFixture, validateVerifiedActors } from "./workloads.mjs";
 import { seedBenchmarkDrop, removeBenchmarkDrop } from "./fixtures.mjs";
 import { inspectInventory, assertInventory } from "./observe.mjs";
@@ -98,6 +98,7 @@ try {
     console.log("Private session registry saved outside Git/CI artifacts. No application load sent.");
   } else if (command === "fixture") {
     stage = "bounded launch fixture creation";
+    assertRunBudget(approval, registry.drops, scenario, true);
     const profile = workload(scenario);
     if (registry.accounts.length < profile.actors + 1 || registry.drops.length >= approval.maxRuns) throw new Error("Fixture account/run budget exhausted");
     const [owner, ...accounts] = registry.accounts;

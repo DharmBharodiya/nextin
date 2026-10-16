@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from "vitest";
-import { validateApproval, ownedAuthFixture, childEnvironment, appEnvironment } from "../../benchmarks/control.mjs";
+import { validateApproval, ownedAuthFixture, childEnvironment, appEnvironment, assertRunBudget } from "../../benchmarks/control.mjs";
 const now = Date.UTC(2026, 9, 15);
 const approval = () => ({ version: 1, approved: true, targetFingerprint: "a".repeat(64), appOrigin: "http://localhost:3200",
   scope: "nextin-bench-offline-test", cron: "disabled", allowMigrations: true, allowAuthFixtures: true, allowCleanup: true,
@@ -20,6 +20,16 @@ it("only recognizes a recorded account with the exact server-owned scope tag and
   expect(ownedAuthFixture({ ...user, id: "other" }, account, "owned-scope")).toBe(false);
   expect(ownedAuthFixture({ ...user, email: "other@example.test" }, account, "owned-scope")).toBe(false);
   expect(ownedAuthFixture(user, account, "another-scope")).toBe(false);
+});
+it("enforces each profile's repetitions without refunding failed or cleaned attempts", () => {
+  const limits = approval();
+  expect(() => assertRunBudget(limits, [], "smoke", true)).not.toThrow();
+  expect(() => assertRunBudget(limits, [{ scenario: "smoke", status: "cleaned" }], "smoke", true)).toThrow("per-scenario");
+  const records = [{ scenario: "sustained", status: "failed" }, { scenario: "sustained", status: "cleaned" }];
+  expect(() => assertRunBudget(limits, records, "sustained")).not.toThrow();
+  expect(() => assertRunBudget(limits, records, "sustained", true)).toThrow("still count");
+  expect(() => assertRunBudget({ ...limits, maxRuns: 1 }, records, "sustained")).toThrow("total");
+  expect(() => assertRunBudget(limits, [], "unapproved", true)).toThrow();
 });
 it("never inherits elevated credentials, test secrets or security/debug overrides into app/k6 children", () => {
   const environment = childEnvironment({ PATH: "fixture-path", SystemRoot: "fixture-root", BENCHMARK_SUPABASE_ADMIN_KEY: "private",

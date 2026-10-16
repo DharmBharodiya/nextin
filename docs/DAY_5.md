@@ -354,8 +354,9 @@ before the next subfeature. No Day 5 required CI failures have occurred so far.
 | Approval-gated setup | `85025efcf71a1e4c20161117a42b3b594bfed0eb` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38849135366) |
 | Isolated production app | `dd7624776d4985023da434ced0928a8a81129cef` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38849817854) |
 | Guarded measurement runner | `52df57988dfa447ab0511193cc272833c2440226` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38850760951) |
+| Fresh repetition cleanup / live regressions | `44816f2ec1d0ec294f1875390c112ea5c9f237b6` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38851457531) |
 
-The final validation/cleanup checkpoint is verified separately after push and its
+The final per-profile budget checkpoint is verified separately after push and its
 SHA/run URL reported in delivery. This feature branch has not been merged into main.
 
 ## Product and integration verification
@@ -389,10 +390,23 @@ the original development environment is excluded from benchmark traffic.
 | Validation | Actual result |
 | --- | --- |
 | ESLint, TypeScript, production build | Passed locally and in required CI. |
-| Full unit suite | 177 passed across 20 files. |
+| Full unit suite | 178 passed across 20 files after the per-profile budget regression. |
 | Real PostgreSQL CI | Existing transaction/concurrency/authorization suite and three added fixture cases passed. |
 | Live desktop/mobile Playwright | 24 passed in the final rerun; initial 14/10 failure retained above. |
 | Accessibility and responsive review | Existing axe, keyboard/reduced-motion and 320px checks passed; screenshots reviewed. |
 | k6 offline inspection | Seven bounded profiles parsed with checksum-verified v2.3.0; no traffic. |
 | Benchmark project | Read-only verified TLS/hostname, empty separate project, nine pending migrations, Cron disabled. |
 | Actual load / optimization comparison | Not executed; awaiting explicit approval. No performance numbers or improvements claimed. |
+
+## Per-profile budget review
+
+Final source review found the total 13-run ceiling alone did not enforce the
+proposed mix. Setup and execution now also enforce one smoke and at most two
+attempts per other profile; failed and cleaned records continue consuming both
+limits. Tests reject extra sustained runs despite remaining total slots, preserving
+the proposed 4,003 timed-request ceiling and 13 canaries. No traffic was generated
+while finding or correcting this tooling gap.
+
+Local lint, TypeScript, syntax checks and all 178 unit tests passed for this
+correction. The prior full production build and 24 live browser cases remain
+valid; this checkpoint changes only benchmark controls/tests and documentation.

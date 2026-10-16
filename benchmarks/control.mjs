@@ -26,6 +26,13 @@ export function migrationDigest() {
   return createHash("sha256").update(JSON.stringify(readMigrationFiles({ migrationsFolder: "./drizzle" })
     .map(file => [file.folderMillis, file.hash]))).digest("hex");
 }
+export function assertRunBudget(approval, records, scenario, creating = false) {
+  if (!approval.scenarios.includes(scenario) || !Array.isArray(records) ||
+      records.some(record => !approval.scenarios.includes(record.scenario)) ||
+      records.length + Number(creating) > approval.maxRuns ||
+      records.filter(record => record.scenario === scenario).length + Number(creating) > (scenario === "smoke" ? 1 : 2))
+    reject("Approved total or per-scenario run budget exhausted. Failed/cleaned attempts still count.");
+}
 
 export function readApproval(config) {
   let approval;

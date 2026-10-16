@@ -5,7 +5,7 @@ import { spawn, execFileSync, execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createInterface } from "node:readline";
 import { readBenchmarkEnvironment, connectBenchmarkDatabase, reportBenchmarkFailure } from "./config.mjs";
-import { readApproval, readAppState, privateDirectory, writePrivateJSON, childEnvironment } from "./control.mjs";
+import { readApproval, readAppState, privateDirectory, writePrivateJSON, childEnvironment, assertRunBudget } from "./control.mjs";
 import { validateWorkloadFixture } from "./workloads.mjs";
 import { inspectInventory, assertInventory, observeDatabase } from "./observe.mjs";
 import { measuredMetrics, verifyScenarioResult } from "./results.mjs";
@@ -61,6 +61,7 @@ try {
   record = registry.drops.find(drop => drop.runId === runId);
   if (registry.targetFingerprint !== config.fingerprint || registry.scope !== approval.scope || !record || record.status !== "prepared" ||
       registry.drops.length > approval.maxRuns || !approval.scenarios.includes(record.scenario)) throw new Error("Only a prepared, unused approved run may execute");
+  assertRunBudget(approval, registry.drops, record.scenario);
   const fixturePath = join(directory, `${runId}.json`);
   const fixture = JSON.parse(readFileSync(fixturePath, "utf8"));
   const profile = validateWorkloadFixture(fixture, record.scenario, config.fingerprint);
