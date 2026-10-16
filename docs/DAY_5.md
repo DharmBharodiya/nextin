@@ -311,3 +311,48 @@ No benchmark app has been started, no setup record created and no load generated
 Local lint, TypeScript, syntax checks and 15 focused control/workload tests passed.
 The missing-approval build invocation failed as expected before checkout, install
 or network. Building/serving the isolated app remains pending explicit approval.
+
+App-isolation commit `dd7624776d4985023da434ced0928a8a81129cef` passed
+[38849817854](https://github.com/DharmBharodiya/nextin/actions/runs/38849817854),
+independently verified through the authenticated API.
+
+## Guarded measurement checkpoint
+
+The runner consumes prepared runs once, verifies app/target identity with one
+owner-read canary, rejects foreign records or changed isolation/Cron, and launches
+only pinned k6 with a clean environment/configuration. Timed requests exclude setup
+and canaries. It retains private raw summaries/points plus scoped inventory and
+database contention/counter samples every 2.5 seconds. Windows process CPU seconds,
+working set and private memory are sampled where available; hosted DB CPU/memory
+is explicitly unavailable. Observer and local-generator interference are limitations.
+
+Success requires exact fresh membership/offer/claim results, actual latency/error
+metrics, no dropped sustained iterations, and 100 identical claim-proof digests with
+one durable claim. Missing measurements cannot become invented zeros. Failure,
+deadline or invariant errors stop load and retain evidence without automatic retries
+or deletion. No runner workload has executed; real measurements remain pending.
+
+Local lint, TypeScript, all 177 unit tests (20 files), runner syntax, the expected
+missing-approval rejection and the production build passed. No benchmark target
+migration, fixture, app startup or load has run. Hosted setup/runner paths still
+need approved end-to-end execution; offline tests do not establish performance.
+
+## Pushed checkpoint history
+
+All rows use `feat/performance-hardening`. Each SHA was pushed and its exact push
+run/latest required validate job independently verified through authenticated API
+before the next subfeature. No Day 5 required CI failures have occurred so far.
+
+| Checkpoint | Full commit SHA | Required CI |
+| --- | --- | --- |
+| Audit and proposal | `d4556042c3a19949c8c23fde99d71ee2788c6241` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38776516480) |
+| Visitor SSR refresh | `fd095ed40798aef67a35adb3b5361cd2de52879c` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38783185334) |
+| Bounded launch bodies | `c5572dd23f314f603a3011bd56b4d47831e98787` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38840031107) |
+| Separate target preflight | `752118a816cb531567aaa15db158d21538f4da2a` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38846969694) |
+| Bounded k6 profiles | `7f0bc9b1c038ed90de2792ca147fb36bdc96e2f7` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38847812146) |
+| Scoped fixtures and invariants | `12c40ef4be93e35c0574d6fa5e2c3105e8a8cd4b` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38848547572) |
+| Approval-gated setup | `85025efcf71a1e4c20161117a42b3b594bfed0eb` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38849135366) |
+| Isolated production app | `dd7624776d4985023da434ced0928a8a81129cef` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38849817854) |
+
+The measurement-runner commit containing this section is verified separately after
+push and its SHA/run URL reported in delivery. Main has not been merged.

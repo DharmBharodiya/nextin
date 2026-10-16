@@ -116,3 +116,28 @@ other test secrets. Its source SHA, target and owned process ID are recorded.
 Stop with Ctrl+C in that terminal; it terminates only its own child process.
 Fixture manifests record that actual app revision, so later documentation commits
 cannot silently relabel the application under measurement.
+
+## Guarded measurements
+
+Run `node benchmarks/run.mjs <runId>` only after explicit approval, setup and app
+startup. It consumes a prepared run once, checks app SHA/target/session lifetime,
+rejects foreign data or changed Cron/isolation, and uses one owner-read canary to
+verify actual app Auth/database agreement before k6. The child receives only safe
+OS variables and private manifest paths; no database URL, Admin key, debug flags
+or inherited k6 configuration. Anonymous usage reporting is disabled.
+
+The runner keeps private raw k6 summary/point/log files and evidence with before/
+after inventory plus samples every 2.5 seconds. Database sampling adds two read-only
+queries per interval. Windows process samples record cumulative CPU seconds, working
+set and private memory for the recorded app/generator PIDs; unavailable samples stay
+null. A shared local host and observer subprocess/query overhead limit comparison;
+hold instrumentation constant. Hosted database CPU/memory is explicitly unavailable.
+
+The summary retains actual RPS, p50/p95/p99, errors, new joins/retries and dropped
+iterations. Admission throughput uses persisted offer delta per measured scenario
+second, separately from HTTP request rate. Every claim response contributes only a
+SHA-256 proof digest; all 100 samples must agree with one durable claim. Missing
+metrics are null and cannot pass verification. Failed/incomplete runs retain evidence
+and are not repeated automatically. Stop on invariant or observer failure; k6 has
+fixed durations plus a runner watchdog. An aborted request does not prove SQL stopped.
+The runner never auto-deletes failed data; use scoped cleanup after investigation.
