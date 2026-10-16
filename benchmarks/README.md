@@ -100,3 +100,19 @@ visitor/drop pairs. `node benchmarks/prepare.mjs cleanup` deletes only recorded
 launches by ID/owner/slug, then verifies no unrelated data remains before deleting
 scope-verified Auth fixtures. Partial setup/cleanup is resumable; no reset/truncate.
 Stop and inspect failures rather than broadening a query or raising a budget silently.
+
+## Separate production app
+
+After setup approval, run `node benchmarks/app.mjs build`. It creates a clean,
+detached worktree under ignored `.benchmarks/`, installs the locked dependencies
+and builds the exact committed revision. The checkout may contain no local env
+files. The build receives only public benchmark Auth settings and the app origin;
+the database password and admin key are excluded.
+
+Run `node benchmarks/app.mjs serve` in a separate terminal. Runtime receives only
+the benchmark database/verified CA and public Auth settings, never the admin key.
+The child environment excludes development credentials, TLS/debug overrides and
+other test secrets. Its source SHA, target and owned process ID are recorded.
+Stop with Ctrl+C in that terminal; it terminates only its own child process.
+Fixture manifests record that actual app revision, so later documentation commits
+cannot silently relabel the application under measurement.

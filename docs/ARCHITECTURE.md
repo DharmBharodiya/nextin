@@ -1,5 +1,14 @@
 # Nextin architecture
 
+Day 5 benchmark tooling is isolated from the application under `benchmarks/`.
+Read-only preflight verifies a separate hosted project and TLS; explicit target,
+migration and bounded workload approval is required for setup. A detached clean
+worktree builds a separate production app on localhost:3200 without `.env.local`.
+Public Auth settings enter the build; database credentials enter runtime only;
+Admin credentials are restricted to scoped fixture provisioning/cleanup. Private
+artifacts stay in ignored `.benchmarks/`, outside CI browser uploads. There is no
+benchmark-only application route, identity bypass, new service or engine change.
+
 Days 2–4 implement authentication, PostgreSQL-backed launches, branded PNGs, verified FIFO queues, expiring admission offers, idempotent claims, scheduled processing and owner statistics. The Day 1 design remains intact; availability copy reflects implemented features. Product scope and admission invariants come from [MASTER_SPEC.md](MASTER_SPEC.md); workflow comes from [AGENTS.md](../AGENTS.md).
 
 ## Stack and structure

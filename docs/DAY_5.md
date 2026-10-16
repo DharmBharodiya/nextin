@@ -294,3 +294,20 @@ it returned the expected nonzero status before any network/database operation.
 Local lint, TypeScript, setup syntax, 29 focused benchmark cases and traffic-free
 claim-scenario inspection passed. Hosted Admin provisioning/resume/cleanup is not
 claimed as tested yet; it requires the explicit approved setup and real target.
+
+Setup checkpoint `85025efcf71a1e4c20161117a42b3b594bfed0eb` passed
+[38849135366](https://github.com/DharmBharodiya/nextin/actions/runs/38849135366),
+independently verified via authenticated API.
+
+## Separate production-app checkpoint
+
+The benchmark app launcher uses a clean detached checkout with no local environment
+files. Its production build receives public Auth settings only; runtime gets the
+separate verified database configuration, never Admin credentials. Child environments
+exclude ordinary development secrets and insecure/debug overrides. Manifests record
+the actual built app SHA rather than the moving documentation/tooling HEAD.
+No benchmark app has been started, no setup record created and no load generated.
+
+Local lint, TypeScript, syntax checks and 15 focused control/workload tests passed.
+The missing-approval build invocation failed as expected before checkout, install
+or network. Building/serving the isolated app remains pending explicit approval.

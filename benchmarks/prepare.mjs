@@ -1,7 +1,6 @@
 import { randomUUID, randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { execFileSync } from "node:child_process";
 import { setTimeout } from "node:timers/promises";
 import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
@@ -9,7 +8,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { readBenchmarkEnvironment, connectBenchmarkDatabase, reportBenchmarkFailure } from "./config.mjs";
-import { readApproval, privateDirectory, writePrivateJSON, ownedAuthFixture, migrationDigest } from "./control.mjs";
+import { readApproval, privateDirectory, writePrivateJSON, ownedAuthFixture, migrationDigest, readAppState } from "./control.mjs";
 import { workload, validateWorkloadFixture, validateVerifiedActors } from "./workloads.mjs";
 import { seedBenchmarkDrop, removeBenchmarkDrop } from "./fixtures.mjs";
 import { inspectInventory, assertInventory } from "./observe.mjs";
@@ -107,7 +106,7 @@ try {
     const plan = { id: randomUUID(), ownerId: owner.id, slug: `${runId}-${scenario}`,
       mode: profile.freshJoins ? "empty" : scenario === "admission" ? "waiting" : scenario,
       visitorIds: profile.freshJoins ? [] : actors.map(actor => actor.id) };
-    const appCommit = execFileSync("git", ["-c", `safe.directory=${process.cwd().replaceAll("\\", "/")}`, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    const { appCommit } = readAppState(config, approval);
     const manifest = { version: 1, runId, scenario, targetFingerprint: config.fingerprint, appOrigin: config.appOrigin, appCommit,
       owner: { id: owner.id, cookies: owner.cookies, expiresAt: owner.expiresAt }, actors,
       drop: { id: plan.id, slug: plan.slug } };

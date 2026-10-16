@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from "vitest";
-import { validateApproval, ownedAuthFixture, childEnvironment } from "../../benchmarks/control.mjs";
+import { validateApproval, ownedAuthFixture, childEnvironment, appEnvironment } from "../../benchmarks/control.mjs";
 const now = Date.UTC(2026, 9, 15);
 const approval = () => ({ version: 1, approved: true, targetFingerprint: "a".repeat(64), appOrigin: "http://localhost:3200",
   scope: "nextin-bench-offline-test", cron: "disabled", allowMigrations: true, allowAuthFixtures: true, allowCleanup: true,
@@ -25,4 +25,21 @@ it("never inherits elevated credentials, test secrets or security/debug override
   const environment = childEnvironment({ PATH: "fixture-path", SystemRoot: "fixture-root", BENCHMARK_SUPABASE_ADMIN_KEY: "private",
     DATABASE_URL: "private", E2E_TEST_PASSWORD: "private", NODE_OPTIONS: "--insecure", NODE_TLS_REJECT_UNAUTHORIZED: "0", K6_HTTP_DEBUG: "full" });
   expect(environment).toEqual({ PATH: "fixture-path", SystemRoot: "fixture-root" });
+});
+
+it("only gives the build public Auth settings and reserves verified database configuration for runtime", () => {
+  const config = { appOrigin: "http://localhost:3200", supabaseURL: "https://fixture.supabase.co", publicKey: "sb_publishable_fixture",
+    databaseURL: "private-database-fixture", caPath: ".certs/benchmark-ca.crt", adminKey: "sb_secret_private_fixture" };
+  const incoming = { PATH: "fixture-path", DATABASE_URL: "wrong-database", BENCHMARK_SUPABASE_ADMIN_KEY: "private", NODE_ENV: "development" };
+  const build = appEnvironment(config, false, incoming);
+  expect(build.APP_URL).toBe(config.appOrigin);
+  expect(build.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY).toBe(config.publicKey);
+  expect(build.NODE_ENV).toBe("production");
+  expect(build).not.toHaveProperty("DATABASE_URL");
+  expect(JSON.stringify(build)).not.toContain("private");
+  const runtime = appEnvironment(config, true, incoming);
+  expect(runtime.DATABASE_URL).toBe(config.databaseURL);
+  expect(runtime.DATABASE_SSL_CA_PATH).toMatch(/benchmark-ca\.crt$/);
+  expect(runtime).not.toHaveProperty("BENCHMARK_SUPABASE_ADMIN_KEY");
+  expect(runtime).not.toHaveProperty("NODE_TLS_REJECT_UNAUTHORIZED");
 });

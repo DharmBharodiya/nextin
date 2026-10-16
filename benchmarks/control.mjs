@@ -54,3 +54,21 @@ export function childEnvironment(environment = process.env) {
   return Object.fromEntries(["PATH", "Path", "SystemRoot", "WINDIR", "ComSpec", "PATHEXT", "TEMP", "TMP", "USERPROFILE", "HOME", "LANG"]
     .filter(name => typeof environment[name] === "string").map(name => [name, environment[name]]));
 }
+
+/** @param {Record<string, string | undefined>} environment */
+export function appEnvironment(config, includeDatabase = false, environment = process.env) {
+  return { ...childEnvironment(environment), NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1",
+    APP_URL: config.appOrigin, NEXT_PUBLIC_SUPABASE_URL: config.supabaseURL,
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: config.publicKey,
+    ...(includeDatabase ? { DATABASE_URL: config.databaseURL, DATABASE_SSL_CA_PATH: resolve(config.caPath) } : {}) };
+}
+
+export function readAppState(config, approval) {
+  let state;
+  try { state = JSON.parse(readFileSync(".benchmarks/app-state.json", "utf8")); }
+  catch { reject("Build and start the separately configured benchmark app first."); }
+  if (state.targetFingerprint !== config.fingerprint || state.scope !== approval.scope || !/^[a-f0-9]{40}$/.test(state.appCommit) ||
+      state.directory !== resolve(".benchmarks", `app-${state.appCommit.slice(0, 12)}-${config.fingerprint.slice(0, 12)}`))
+    reject("Benchmark app build does not match the approved target and scope.");
+  return state;
+}
