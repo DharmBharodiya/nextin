@@ -10,6 +10,8 @@ import { joinQueueTransaction, getVisitorQueueSnapshot, getPublishedQueueStats }
 import { getOwnedQueueStats } from "../../src/server/admission/stats.ts";
 import { processAdmission, processForVisitor } from "../../src/server/admission/processing.ts";
 import { claimOfferTransaction, getVisitorOffer } from "../../src/server/admission/claim.ts";
+import { seedBenchmarkDrop, removeBenchmarkDrop } from "../../benchmarks/fixtures.mjs";
+import { inspectInventory, assertInventory, observeDatabase } from "../../benchmarks/observe.mjs";
 
 let client;
 let ownerId;
@@ -90,6 +92,34 @@ async function isolated(run) {
         "PostgreSQL assertion failed; row data and connection details omitted.",
       );
   }
+}
+
+for (const mode of ["waiting", "claims", "polling"]) {
+  test(`isolated benchmark ${mode} fixtures preserve real inventory and scoped cleanup`, { skip: !process.env.TEST_DATABASE_URL }, async () => {
+    const plan = { id: randomUUID(), ownerId, slug: `nextin-bench-${randomUUID()}`, mode,
+      visitorIds: mode === "claims" ? fixtureVisitors.slice(0, 1) : fixtureVisitors.slice(0, 6) };
+    let created = false;
+    try {
+      const fixture = await seedBenchmarkDrop(client, plan);
+      created = true;
+      const row = await inspectInventory(client, plan);
+      assertInventory(row);
+      assert.equal(row.entries, plan.visitorIds.length);
+      if (mode === "waiting") {
+        assert.equal(row.waiting, 6); assert.equal(row.offers, 0);
+      } else if (mode === "claims") {
+        assert.equal(row.active, 1); assert.equal(row.claims, 0); assert.ok(fixture.offerId);
+      } else {
+        assert.equal(row.confirmed, 2); assert.equal(row.active, 2); assert.equal(row.waiting, 2);
+      }
+      await assert.rejects(inspectInventory(client, { ...plan, ownerId: randomUUID() }), /no longer exists/);
+      assert.equal((await removeBenchmarkDrop(client, { ...plan, ownerId: randomUUID() })).length, 0);
+      assert.ok((await observeDatabase(client)).sampled_at);
+    } finally {
+      assert.equal((await removeBenchmarkDrop(client, plan)).length, created ? 1 : 0);
+      assert.equal((await client`select id from public.queue_entries where drop_id = ${plan.id}`).length, 0);
+    }
+  });
 }
 test("owned drafts persist UTC instants, defaults, and update timestamps", async () =>
   isolated(async (tx, drop) => {

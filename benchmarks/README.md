@@ -72,3 +72,10 @@ execution requires approved fixture setup and the runner; never run it against t
 ordinary dev server. Credentials/session artifacts belong only in ignored
 `.benchmarks/`, which is excluded from Git and CI browser artifacts. Full URLs,
 participant identities, cookie values and response dumps are excluded from metrics.
+
+`fixtures.mjs` creates one recorded launch transactionally, with real waiting,
+offered and confirmed states. `observe.mjs` checks capacity, membership/number
+uniqueness, immutable claim coherence/deadlines and FIFO in one SQL snapshot. Its
+separate contention samples contain counts only and never reset database stats.
+The fixture SQL is tested using six disposable CI identities; hosted Auth/account
+creation and benchmark execution remain gated separately.

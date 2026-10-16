@@ -246,3 +246,27 @@ no hosted secrets or application load are needed in CI. Inspect requires explici
 `--env` flags; the initial shell-variable invocation failed safely before execution
 and was corrected. No k6 load test has run.
 The full local unit suite also passed: 167 tests across 17 files.
+
+Workload commit `7f0bc9b1c038ed90de2792ca147fb36bdc96e2f7` passed
+[38847812146](https://github.com/DharmBharodiya/nextin/actions/runs/38847812146),
+independently verified via API. The new offline k6 CI step passed alongside existing
+SQL/build/browser validation.
+
+## Scoped fixture and observation checkpoint
+
+Fixture seeding is atomic and uses existing SQL constraints/transitions: paused
+waiting entries for admission, one real unclaimed offer for retries, and distinct
+waiting/offered/confirmed polling cohorts. Cleanup requires recorded ID, owner and
+exact benchmark slug. It never resets/truncates or fabricates hosted Auth identities.
+Disposable CI tests exercise three small real-PostgreSQL cohorts and scoped cleanup;
+they do not generate application load or touch the benchmark project.
+
+Read-only observation checks stored active-plus-claimed capacity, unique membership,
+number/counter consistency, claim/offer/entry coherence, deadlines and FIFO. Separate
+samples record database-wide counters and lock/blocker counts without query text,
+participant identifiers, stats resets or provider changes. Such samples are evidence
+at sampled instants, not a continuous proof or hosted CPU measurement.
+
+Local lint, TypeScript, syntax checks and all 26 focused benchmark unit cases
+passed. The three new real-PostgreSQL fixture cases await the required CI run;
+they have not been run against the hosted target.
