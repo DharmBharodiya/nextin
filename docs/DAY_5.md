@@ -193,3 +193,24 @@ malformed input, failed streams, lock release and private sanitized errors.
 Local lint, TypeScript, production build and all 143 unit tests passed. An earlier
 unit-test process exited without a diagnostic; the verbose full rerun passed all
 15 files. That unsuccessful invocation is not counted as a passing check.
+
+Bounded JSON commit `c5572dd23f314f603a3011bd56b4d47831e98787` passed
+[38840031107](https://github.com/DharmBharodiya/nextin/actions/runs/38840031107),
+independently verified through the authenticated API.
+
+## Isolated target preflight checkpoint
+
+`benchmarks/config.mjs` has no development credential fallback. It pins the separate
+local app origin, validates hosted project/database agreement, rejects the development
+project, separates public/provisioning keys and requires a verified CA. The read-only
+preflight reports migration checksums, data counts, Auth confirmation and Cron state
+without dumping credentials. Configuration and shared-project rejection have offline
+regression tests. Creating fixtures, applying migrations and generating load remain
+separate approval boundaries.
+
+The user confirmed the isolated project's configuration is ready. Initial read-only
+preflight passed CA validation, Auth connectivity and mandatory email confirmation,
+then PostgreSQL rejected authentication (`28P01`). No database metadata, migration,
+fixture or load operation succeeded. Requested a corrected benchmark-only session
+pooler URL; connectivity remains unverified. Local lint, types and all 13 focused
+configuration tests passed.
