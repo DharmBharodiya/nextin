@@ -458,3 +458,21 @@ The isolated baseline is explicitly approved and its private bounded approval
 record exists, but fresh preflight still fails ENOTFOUND. No benchmark migrations,
 Auth fixtures or timed API traffic have run. Throughput, API tail latency and
 optimization comparisons remain pending the benchmark endpoint's restoration.
+
+## Isolated baseline execution
+
+The corrected canonical benchmark URL passed fresh preflight with the original
+approved target fingerprint: verified certificate/hostname, confirmed-email Auth,
+PostgreSQL 17.11/READ COMMITTED, zero users/drops and no Cron. Applied all nine
+reviewed migration sources to that isolated project; no new migration or Cron job
+was added. Real scoped Auth/session preparation is running under the approved budget.
+
+Creating the detached app checkout exposed a tooling-boundary issue: root lint and
+TypeScript could scan duplicate generated checkout sources. Both now exclude only
+ignored `.benchmarks/`, retaining checks for actual application, tests and tracked
+`benchmarks/` tooling. The measured app revision is recorded independently of this
+tooling correction; no engine, authorization, test assertion or security rule changed.
+
+The isolated app build passed at measured revision
+`3e272b1e56110fc28b6440f9025f6ad9c18fc3c5`. Root lint, TypeScript and all 35
+focused benchmark cases passed with the generated checkout present.
