@@ -524,3 +524,25 @@ Session-renewal fix `7591d0d9f4b2963744994bc2312f4f4220626581` was pushed on
 [40953485839](https://github.com/DharmBharodiya/nextin/actions/runs/40953485839),
 independently verified via authenticated API and latest-attempt job results.
 Its logs confirm 42 PostgreSQL cases passed with zero failures/skips.
+
+Replacement smoke passed three fresh joins with no errors. The first sequential
+run passed 100 fresh joins in 45.289 seconds (2.208 requests/s), p50 448.757 ms,
+p95 502.169 ms and p99 527.055 ms. The sustained target failed and stopped at
+11.198 seconds: 19 completed HTTP requests, 14 timeouts, 79 dropped iterations,
+and only five successful HTTP joins. Database samples observed up to four lock
+waiters. Its post-run snapshot contained 60 entries; a separately retained,
+stable post-drain snapshot contained 106 unique FIFO entries, one active offer
+against capacity one, zero claims and zero invariant violations. Aborted HTTP
+requests can still commit; the larger persisted count is not successful HTTP
+throughput. The 1,000/minute target was not achieved. Source inspection identifies
+multiple database round trips while holding the drop lock as a likely bottleneck;
+no optimization or improvement percentage has been measured.
+
+The first claim workload returned 100 successful responses in 2.169 seconds:
+one new claim and 99 retries, with one persisted claim and no overselling. Its
+proof-verification gate failed with four hashes. Its JSON-object hash is
+property-order-sensitive; this is a suspected harness cause, not yet proof that
+all returned field values agreed. The harness now hashes a fixed tuple of all four immutable fields;
+unit coverage checks both reordered equivalent objects and changes to each field.
+The original run remains failed verification; it is not retroactively certified.
+The second originally approved claim slot will verify canonical proof equality.

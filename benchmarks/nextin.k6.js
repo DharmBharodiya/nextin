@@ -5,7 +5,7 @@ import crypto from "k6/crypto";
 import { SharedArray } from "k6/data";
 import { check, sleep } from "k6";
 import { Counter, Rate } from "k6/metrics";
-import { workload, validateWorkloadFixture } from "./workloads.mjs";
+import { workload, validateWorkloadFixture, claimProofPayload } from "./workloads.mjs";
 
 const inspectOnly = __ENV.NEXTIN_BENCHMARK_INSPECT === "1";
 const name = __ENV.NEXTIN_BENCHMARK_SCENARIO;
@@ -86,7 +86,7 @@ export function exercise() {
     valid = [200, 201].includes(response.status) && body?.created === (response.status === 201) &&
       body?.claim?.offerId === fixture.drop.offerId && typeof body?.claim?.referenceCode === "string" &&
       typeof body?.claim?.id === "string" && Number.isFinite(Date.parse(body?.claim?.confirmedAt));
-    if (valid) claimProofs.add(1, { proof_hash: crypto.sha256(JSON.stringify(body.claim), "hex") });
+    if (valid) claimProofs.add(1, { proof_hash: crypto.sha256(claimProofPayload(body.claim), "hex") });
   } else {
     const actor = actors[exec.vu.idInTest - 1];
     response = request(actor, "GET", `/api/queue/${fixture.drop.slug}`, "queue_poll");

@@ -1,5 +1,13 @@
 import { expect, it } from "vitest";
-import { profiles, workload, validateWorkloadFixture } from "../../benchmarks/workloads.mjs";
+import { profiles, workload, validateWorkloadFixture, claimProofPayload } from "../../benchmarks/workloads.mjs";
+
+it("compares every immutable proof field independently of JSON object key order", () => {
+  const proof = { id: "claim", offerId: "offer", referenceCode: "reference", confirmedAt: "2026-10-29T12:00:00.000Z" };
+  const reordered = { confirmedAt: proof.confirmedAt, referenceCode: proof.referenceCode, offerId: proof.offerId, id: proof.id };
+  expect(claimProofPayload(proof)).toBe(claimProofPayload(reordered));
+  for (const field of ["id", "offerId", "referenceCode", "confirmedAt"])
+    expect(claimProofPayload({ ...proof, [field]: "changed" })).not.toBe(claimProofPayload(proof));
+});
 
 const now = Date.UTC(2026, 9, 15);
 const identity = (index: number) => ({ id: `00000000-0000-4000-8000-${index.toString().padStart(12, "0")}`,

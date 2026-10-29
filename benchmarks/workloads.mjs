@@ -21,6 +21,11 @@ export function workload(name) {
   return profiles[name];
 }
 
+// Compare proof fields, independent of object property enumeration order.
+export function claimProofPayload(claim) {
+  return JSON.stringify([claim.id, claim.offerId, claim.referenceCode, claim.confirmedAt]);
+}
+
 const uuid = value => typeof value === "string" && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
 export function validateVerifiedActors(profile, owner, actors, now = Date.now()) {
   if (!Array.isArray(actors) || actors.length !== profile.actors || !owner)
