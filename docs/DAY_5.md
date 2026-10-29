@@ -410,3 +410,31 @@ while finding or correcting this tooling gap.
 Local lint, TypeScript, syntax checks and all 178 unit tests passed for this
 correction. The prior full production build and 24 live browser cases remain
 valid; this checkpoint changes only benchmark controls/tests and documentation.
+
+## Resumed measurement pass — 2026-10-29
+
+Per-profile budget commit `65c819e8a96f889e020d3e6d14763d4a81988894` was pushed
+and its exact required validate job passed in
+[40919297793](https://github.com/DharmBharodiya/nextin/actions/runs/40919297793),
+independently verified through authenticated API before new changes.
+
+The user explicitly approved the isolated baseline in `benchmarks/APPROVAL.md`.
+The benchmark hostname currently returns ENOTFOUND through both system and public
+DNS; no target setup or load has started. Development verified TLS still passes.
+Fresh local unit tests again passed all 178 cases with no skips.
+
+Security audit found one critical Next.js dependency finding and four moderate
+development-tool findings. Next's initial build interruption was an advisory reminder;
+the unchanged retry compiled with the warning retained. Updated Next.js and its
+matching ESLint configuration from 16.4.0 to compatible 16.4.3 before measurement.
+The [upstream Cache Components advisory](https://github.com/vercel/next.js/security/advisories/GHSA-673q-mjm6-r5xr)
+and [image optimization advisory](https://github.com/vercel/next.js/security/advisories/GHSA-2464-fhr4-w9xw)
+identify affected 16.4.0 releases and patched versions. No check, feature or security
+setting was disabled. Fresh production-only npm audit reports zero findings;
+the full audit retains four moderate findings in Drizzle Kit's development-only
+esbuild dependency chain. A forced breaking downgrade was not applied.
+
+Security-patch local validation passed lint, TypeScript, production build, all
+178 unit tests across 20 files and all 24 live Playwright cases across desktop/
+mobile Chromium (zero skipped, unexpected or flaky cases). Existing development
+fixtures were cleaned by their test scopes. No test or security check was disabled.
