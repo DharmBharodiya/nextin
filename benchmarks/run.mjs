@@ -4,8 +4,9 @@ import { cpus, totalmem, platform, release } from "node:os";
 import { spawn, execFileSync, execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createInterface } from "node:readline";
+import { lookup } from "node:dns/promises";
 import { readBenchmarkEnvironment, connectBenchmarkDatabase, reportBenchmarkFailure } from "./config.mjs";
-import { readApproval, readAppState, privateDirectory, writePrivateJSON, childEnvironment, assertRunBudget } from "./control.mjs";
+import { readApproval, readAppState, privateDirectory, writePrivateJSON, childEnvironment, assertRunBudget, loopbackHosts } from "./control.mjs";
 import { validateWorkloadFixture } from "./workloads.mjs";
 import { inspectInventory, assertInventory, observeDatabase } from "./observe.mjs";
 import { measuredMetrics, verifyScenarioResult } from "./results.mjs";
@@ -102,7 +103,9 @@ try {
   record.status = "running";
   writePrivateJSON(registryPath, registry);
   const emptyConfig = join(directory, "k6-config.json");
-  writePrivateJSON(emptyConfig, {}); // Avoid unrelated per-user k6 configuration.
+  const hosts = loopbackHosts((await lookup("localhost")).address);
+  evidence.loopbackAddress = hosts.localhost;
+  writePrivateJSON(emptyConfig, { hosts }); // Match Node's verified canary address; retain Host/Origin.
   log = openSync(join(directory, `${runId}.k6.log`), "wx", 0o600);
   stage = "approved bounded workload";
   const started = performance.now();

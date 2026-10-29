@@ -15,7 +15,8 @@ export function validateApproval(approval, targetFingerprint, now = Date.now()) 
     reject("Explicit isolated target, migration, fixture and cleanup approval is required.");
   if (!Number.isFinite(Date.parse(approval.expiresAt)) || Date.parse(approval.expiresAt) <= now || Date.parse(approval.expiresAt) > now + 7 * 86400000 ||
       !Number.isInteger(approval.maxAccounts) || approval.maxAccounts < 4 || approval.maxAccounts > 1001 ||
-      !Number.isInteger(approval.maxRuns) || approval.maxRuns < 1 || approval.maxRuns > 13 ||
+      ![undefined, 0, 1].includes(approval.extraSmokeAttempts) ||
+      !Number.isInteger(approval.maxRuns) || approval.maxRuns < 1 || approval.maxRuns > 13 + (approval.extraSmokeAttempts || 0) ||
       !Number.isInteger(approval.maxAuthRequests) || approval.maxAuthRequests < 1 || approval.maxAuthRequests > 8008 ||
       !Array.isArray(approval.scenarios) || approval.scenarios.length === 0 ||
       approval.scenarios.some(name => !Object.hasOwn(profiles, name)))
@@ -30,8 +31,12 @@ export function assertRunBudget(approval, records, scenario, creating = false) {
   if (!approval.scenarios.includes(scenario) || !Array.isArray(records) ||
       records.some(record => !approval.scenarios.includes(record.scenario)) ||
       records.length + Number(creating) > approval.maxRuns ||
-      records.filter(record => record.scenario === scenario).length + Number(creating) > (scenario === "smoke" ? 1 : 2))
+      records.filter(record => record.scenario === scenario).length + Number(creating) > (scenario === "smoke" ? 1 + (approval.extraSmokeAttempts || 0) : 2))
     reject("Approved total or per-scenario run budget exhausted. Failed/cleaned attempts still count.");
+}
+export function loopbackHosts(address) {
+  if (!["127.0.0.1", "::1"].includes(address)) reject("Benchmark hostname must resolve to loopback.");
+  return { localhost: address };
 }
 
 export function readApproval(config) {

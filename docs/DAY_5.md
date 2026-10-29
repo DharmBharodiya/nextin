@@ -476,3 +476,12 @@ tooling correction; no engine, authorization, test assertion or security rule ch
 The isolated app build passed at measured revision
 `3e272b1e56110fc28b6440f9025f6ad9c18fc3c5`. Root lint, TypeScript and all 35
 focused benchmark cases passed with the generated checkout present.
+
+All 1,001 real sessions were prepared in 3,003 Auth requests. The first three-request
+smoke failed with connection refusal: the Node canary connected to IPv6 localhost,
+while k6 selected IPv4. No join/offer/claim was created, and inventory remained
+consistent. The failed run is retained and consumes its slot. The runner now pins
+localhost to the same Node-resolved loopback address via k6's hosts configuration,
+preserving the canonical Host/Origin and rejecting nonloopback addresses.
+A separately approved replacement smoke can add at most one smoke slot; other
+profile budgets are unchanged. No replacement is inferred from a failed run.

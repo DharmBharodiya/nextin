@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from "vitest";
-import { validateApproval, ownedAuthFixture, childEnvironment, appEnvironment, assertRunBudget } from "../../benchmarks/control.mjs";
+import { validateApproval, ownedAuthFixture, childEnvironment, appEnvironment, assertRunBudget, loopbackHosts } from "../../benchmarks/control.mjs";
 const now = Date.UTC(2026, 9, 15);
 const approval = () => ({ version: 1, approved: true, targetFingerprint: "a".repeat(64), appOrigin: "http://localhost:3200",
   scope: "nextin-bench-offline-test", cron: "disabled", allowMigrations: true, allowAuthFixtures: true, allowCleanup: true,
@@ -20,6 +20,19 @@ it("only recognizes a recorded account with the exact server-owned scope tag and
   expect(ownedAuthFixture({ ...user, id: "other" }, account, "owned-scope")).toBe(false);
   expect(ownedAuthFixture({ ...user, email: "other@example.test" }, account, "owned-scope")).toBe(false);
   expect(ownedAuthFixture(user, account, "another-scope")).toBe(false);
+});
+it("pins the canary's IPv4 or IPv6 loopback without permitting an external load target", () => {
+  expect(loopbackHosts("::1")).toEqual({ localhost: "::1" });
+  expect(loopbackHosts("127.0.0.1")).toEqual({ localhost: "127.0.0.1" });
+  expect(() => loopbackHosts("192.0.2.1")).toThrow("loopback");
+});
+it("permits one replacement smoke only when separately authorized, without changing other profile budgets", () => {
+  const limits = { ...approval(), maxRuns: 14, extraSmokeAttempts: 1 };
+  expect(() => validateApproval(limits, "a".repeat(64), now)).not.toThrow();
+  expect(() => assertRunBudget(limits, [{ scenario: "smoke" }], "smoke", true)).not.toThrow();
+  expect(() => assertRunBudget(limits, [{ scenario: "smoke" }, { scenario: "smoke" }], "smoke", true)).toThrow();
+  expect(() => assertRunBudget(limits, [{ scenario: "sustained" }, { scenario: "sustained" }], "sustained", true)).toThrow();
+  expect(() => validateApproval({ ...limits, extraSmokeAttempts: 2 }, "a".repeat(64), now)).toThrow();
 });
 it("enforces each profile's repetitions without refunding failed or cleaned attempts", () => {
   const limits = approval();
