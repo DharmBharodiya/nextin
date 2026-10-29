@@ -1,15 +1,17 @@
-# Proposed isolated baseline — approval pending
+# Isolated baseline — approved 2026-10-29, preflight blocked
 
-This is the concrete setup/workload proposal, not permission to execute it.
+The user explicitly approved this bounded isolated baseline on 2026-10-29. The
+current benchmark-only API hostname returns ENOTFOUND; execution must wait for a
+successful fresh environment preflight. Development data remains excluded.
 
 Target: the new empty Supabase project in ignored `.env.benchmark.local`, separate
 from development, with fingerprint
 `684b7a15088d651412e101e61b8caddcf262623cb66cb2a894c8e1ad92e7f1ce`.
 App: a separate production build on `http://localhost:3200`, from a committed,
-CI-passing revision. Read-only verification passed verified TLS/hostname, email
+CI-passing revision. Initial read-only verification passed verified TLS/hostname, email
 confirmation, PostgreSQL 17.11/READ COMMITTED, zero users/drops and no Cron.
 
-## Setup to approve
+## Approved setup
 
 - Apply the existing nine reviewed migrations, without editing them. They create
   launches, queues, offers/claims, owner/visitor RLS and client-write restrictions,
@@ -64,5 +66,7 @@ generator resources where measurable. Hosted database CPU/memory remains unavail
 without provider metrics. A local app/generator sharing Windows is a documented
 limitation. No optimization or improvement percentage is claimed before measurement.
 
-Only after explicit user approval, record its source, expiry and these bounds in
-ignored `.benchmarks/approval.json`; setup/runner commands require that record.
+The actual user confirmation, expiry and these bounds are recorded in ignored
+`.benchmarks/approval.json`; setup/runner commands require that record. No target
+setup or load has run. Restore the benchmark endpoint and verify the project is
+still isolated before using this approval.

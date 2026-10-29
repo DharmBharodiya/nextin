@@ -17,7 +17,8 @@ authenticated GitHub API (GitHub CLI is not installed):
 Read AGENTS, MASTER_SPEC, ARCHITECTURE, DESIGN_SYSTEM and the Day 4 handoff before
 reviewing the queue, admission/claim functions, migrations, authorization, owner
 mutations, waiting room and existing test coverage. Preserve those invariants and
-the approved UI. No load has been generated and no target environment is approved.
+the approved UI. No API load has been generated. The isolated baseline was later
+approved on 2026-10-29; its fresh preflight is blocked by DNS as recorded below.
 
 ## Incremental checkpoints
 
@@ -152,8 +153,8 @@ coverage using the existing approved design. No redesign is planned.
 | Source and coverage audit | Completed; findings above are not performance measurements. |
 | Day 5 local baseline | Lint, TypeScript, 115 unit tests and production build passed; no hosted database fixtures or benchmarks executed. |
 | Audit/proposal checkpoint CI | `d4556042c3a19949c8c23fde99d71ee2788c6241`, [38776516480](https://github.com/DharmBharodiya/nextin/actions/runs/38776516480): required validate passed, independently verified via authenticated API. |
-| Benchmark target and load authorization | Separate empty Supabase project passed read-only verification; explicit fixture/load approval remains pending. |
-| k6 workloads / actual measurements | Not run; no performance numbers available. |
+| Benchmark target and load authorization | Isolated baseline approved on 2026-10-29; fresh preflight is blocked by ENOTFOUND. |
+| API/k6 workloads / actual measurements | Not run; no API throughput/tail-latency numbers. Six homepage lab audits are recorded in RESUME_METRICS.md. |
 | Optimizations / before-after comparison | None; awaiting measured bottlenecks. |
 
 Day 5 is in progress. Production hosting, provider delivery limits, public rate
@@ -395,8 +396,8 @@ the original development environment is excluded from benchmark traffic.
 | Live desktop/mobile Playwright | 24 passed in the final rerun; initial 14/10 failure retained above. |
 | Accessibility and responsive review | Existing axe, keyboard/reduced-motion and 320px checks passed; screenshots reviewed. |
 | k6 offline inspection | Seven bounded profiles parsed with checksum-verified v2.3.0; no traffic. |
-| Benchmark project | Read-only verified TLS/hostname, empty separate project, nine pending migrations, Cron disabled. |
-| Actual load / optimization comparison | Not executed; awaiting explicit approval. No performance numbers or improvements claimed. |
+| Benchmark project | Initial read-only preflight verified TLS/hostname, empty separate project, nine pending migrations and disabled Cron; current fresh preflight fails DNS. |
+| Actual API load / optimization comparison | Approved but blocked by DNS. No API performance or before/after improvement claimed. |
 
 ## Per-profile budget review
 
@@ -438,3 +439,22 @@ Security-patch local validation passed lint, TypeScript, production build, all
 178 unit tests across 20 files and all 24 live Playwright cases across desktop/
 mobile Chromium (zero skipped, unexpected or flaky cases). Existing development
 fixtures were cleaned by their test scopes. No test or security check was disabled.
+
+Security patch `4bacd2c52b5914b4840fcc03e2d02e30f63e57c0` passed exact required CI
+[40922075150](https://github.com/DharmBharodiya/nextin/actions/runs/40922075150),
+independently verified through API and latest-attempt job logs. Logs confirm all
+178 unit and 42 real PostgreSQL cases passed; CI browser results were 16 passed /
+8 provider-dependent skipped, while the complete local browser suite passed 24.
+
+The resumed run produced [verified résumé evidence](RESUME_METRICS.md) and
+[sanitized measurements](metrics/2026-10-29.json): 244 combined passing test cases
+counting each suite once, plus six actual sequential Lighthouse lab audits. Median
+homepage Performance was 94 mobile and 100 desktop; Accessibility, Best Practices
+and SEO were 100 in every run, with CLS zero. These local homepage measurements
+are separate from API load and do not establish production capacity or field data.
+The owned audit server was stopped afterward. Raw reports stay private/ignored.
+
+The isolated baseline is explicitly approved and its private bounded approval
+record exists, but fresh preflight still fails ENOTFOUND. No benchmark migrations,
+Auth fixtures or timed API traffic have run. Throughput, API tail latency and
+optimization comparisons remain pending the benchmark endpoint's restoration.
