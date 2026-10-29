@@ -48,12 +48,13 @@ confirmation, PostgreSQL 17.11/READ COMMITTED, zero users/drops and no Cron.
 | Claim retries | One real offer; 100 requests from twenty recipient VUs; max 1m + 10s grace. Require one new claim and 99 stable retries. |
 | Polling | 100 saved visitors, 600 requests, ten-second sleeps; max 90s + 10s grace. |
 
-Two repetitions total 4,000 timed application requests plus the three-request smoke.
-Allow one owner/fixture canary before each run (13 additional requests outside
-measurement). Fresh launches isolate repetitions; fresh joins never reuse a
+The original two repetitions total 4,000 timed application requests plus the
+three-request smoke. The separately approved replacement adds three requests,
+for a total ceiling of 4,006. Allow one owner/fixture canary per run (14 at most,
+outside measurement). Fresh launches isolate repetitions; fresh joins never reuse a
 visitor/drop pair. No account creation/sign-in is included in throughput timing.
 
-The maximum planned dataset is 4,605 queue entries across those 13 launches over
+The maximum planned dataset including the replacement is 4,608 queue entries across 14 launches over
 the whole baseline. Each run is verified and its launch cleaned before the next
 fixture; accounts remain for reuse. All offers use the same 600-second TTL. Fresh
 join drops have capacity one; admission has 1,000; claim retries have one; polling
@@ -75,3 +76,16 @@ The actual user confirmation, expiry and these bounds are recorded in ignored
 scoped accounts were created. Session renewal stays within the original Auth
 request budget. The first failed smoke created zero queue entries; retain its
 evidence separately from successful measurements.
+
+## Execution outcome
+
+Twelve slots were consumed. All six profiles were attempted, but sustained joining
+and the simultaneous-join burst overloaded the current implementation. Their
+second attempts were not run. Two other attempts failed harness proof/export
+verification; their original outcomes and raw evidence are retained. This is a
+partial baseline, not an all-green load suite. See the complete
+[measured report](../docs/API_BENCHMARKS.md). No extra load or optimization-comparison
+budget is implied by unused slots. Scoped cleanup removes only recorded data.
+Cleanup is complete and verified: zero benchmark users/drops/entries/offers/claims,
+nine migrations intact, no Cron and the owned server stopped. A future optimization
+comparison requires a fresh bounded approval rather than reusing failed slots.

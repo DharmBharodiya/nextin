@@ -1,25 +1,32 @@
 # Verified résumé metrics — 2026-10-29
 
-Measured application revision: `4bacd2c52b5914b4840fcc03e2d02e30f63e57c0`,
-branch `feat/performance-hardening`, Next.js 16.4.3. Required CI passed in
-[run 40922075150](https://github.com/DharmBharodiya/nextin/actions/runs/40922075150),
-independently verified using the authenticated API and latest-attempt job logs.
-Machine-readable evidence: [metrics/2026-10-29.json](metrics/2026-10-29.json).
+Branch: `feat/performance-hardening`, Next.js 16.4.3. Latest validation revision:
+`31b4f48f96d9c8ca53fe82f8a31eb2246f65a4bf`, required
+[CI 40961236542](https://github.com/DharmBharodiya/nextin/actions/runs/40961236542),
+independently verified through the authenticated API and latest-attempt `validate`
+job. Lighthouse measured `4bacd2c52b5914b4840fcc03e2d02e30f63e57c0`; API benchmarks
+measured the separately pinned `3e272b1e56110fc28b6440f9025f6ad9c18fc3c5` production
+build. Later changes concern benchmark tooling/tests/documentation, not engine
+optimization. Evidence: [test/Lighthouse JSON](metrics/2026-10-29.json),
+[API JSON](metrics/2026-10-29-api.json), [full API report](API_BENCHMARKS.md).
 
 ## Correctness results
 
 | Suite | Passed | Failed | Skipped | Execution |
 | --- | ---: | ---: | ---: | --- |
-| Unit tests | 178 | 0 | 0 | 20 files; local and required CI |
+| Unit tests | 184 | 0 | 0 | 20 files; local and required CI |
 | PostgreSQL integration | 42 | 0 | 0 | Real disposable PostgreSQL 17 in CI |
 | Browser cases | 24 | 0 | 0 | Local real-provider desktop/mobile Chromium; zero flaky cases |
-| Combined | **244** | **0** | **0** | Each suite counted once |
+| Combined | **250** | **0** | **0** | Each suite counted once |
 
 The browser suite runs 12 journeys in two device configurations. CI independently
 passes 16 browser cases and skips eight that require hosted Supabase credentials;
-all 24 ran locally using the authorized confirmed test account. The 244 total does
+all 24 ran locally using the authorized confirmed test account. The 250 total does
 not add duplicated local/CI executions, and is a test-case count, not code coverage.
 Lint, TypeScript and the production build also passed.
+The original 244-case report preceded six additional benchmark regression cases.
+The final browser rerun passed all 24 in 46.9 seconds after fixing response
+synchronization; an earlier run's one mobile timeout remains documented in Day 5.
 
 ### Concurrency evidence
 
@@ -84,28 +91,48 @@ development-tool findings** in Drizzle Kit's esbuild dependency chain. No forced
 breaking downgrade or security bypass was used. See [Day 5](DAY_5.md) for advisory
 links and the patch checkpoint.
 
-The user approved the [isolated API baseline](../benchmarks/APPROVAL.md), but the
-benchmark-only Supabase hostname still returns `ENOTFOUND` through system and
-public DNS. No benchmark migration, account fixture or timed API load was executed.
-Requests/second, API p50/p95/p99, sustained joins/minute and maximum concurrent-user
-capacity therefore remain **unmeasured**. The configured workload is a target,
-not a résumé result. Restore the benchmark endpoint, verify isolation/TLS again,
-then execute the approved workload and retain its database invariant evidence.
+The approved isolated API baseline ran against real confirmed sessions and a
+separate Supabase database. All six profiles were attempted. The full report
+preserves failed runs and export failures; this was not an entirely passing load
+suite. These are local-app/hosted-test-database measurements, not production SLOs.
+
+| Verified workload | Actual result |
+| --- | --- |
+| Admission, 10 organizer VUs, two fresh launches | 1,000 offers each in 7.630 / 7.124 seconds; **131.06–140.38 offers/s**, zero overselling |
+| Claim retries, 20 VUs, one offer | **100 requests**, one durable claim, **99 identical retries**, zero errors; **p95 760.38 ms**, p99 809.89 ms |
+| Sequential joins, two fresh launches | 100 new memberships each, zero errors; p95 **502.17 / 549.51 ms** |
+| Queue polling, 100 VUs | First run: **600 requests**, zero errors; p95 2,341.54 ms. Second: 600 error-free raw measurements, summary export failed |
+
+The claim test measured 62.51 requests/s over a **1.600-second burst**. It does
+not establish sustained endpoint capacity. Admission throughput divides persisted
+new offers by the entire measured scenario duration, including its 100 publish
+requests. Results from different endpoints must not be combined as one throughput.
+
+**Failed targets:** 1,000 fresh joins/minute stopped after 11.198 seconds with
+timeouts/dropped iterations. The 100-visitor simultaneous-join burst returned 100
+timeouts. Neither is a supported-capacity résumé claim. After outstanding SQL
+drained, both launches retained unique FIFO entries and respected capacity.
+Join lock contention requires optimization and a newly approved controlled
+comparison; no improvement percentage has been measured.
 
 ## Résumé-ready wording
 
 - Built a transactional PostgreSQL FIFO admission engine with expiring offers and
   idempotent claims; verified zero overselling and duplicate claims in 16-operation
   concurrent retry tests.
-- Validated authentication, authorization, queue ordering and recovery with 244
-  automated test cases: 178 unit, 42 PostgreSQL integration and 24 desktop/mobile
+- Validated authentication, authorization, queue ordering and recovery with 250
+  automated test cases: 184 unit, 42 PostgreSQL integration and 24 desktop/mobile
   browser cases.
+- Benchmarked transactional admission against isolated PostgreSQL, allocating
+  1,000 offers in under eight seconds across two runs with zero overselling;
+  verified 100 claim requests across 20 virtual users produced one durable claim
+  and 99 identical retries, with 760 ms p95 latency.
 - Achieved median Lighthouse Performance scores of 100 desktop and 94 mobile,
   with 100 Accessibility/SEO and zero layout shift across six production-build
   lab audits.
 
-Use the lab qualifier when discussing the performance result. The first two
-bullets can be combined to keep a project entry to two strong bullets.
+Use the lab qualifier when discussing the performance result. Choose two or three
+bullets for your résumé; keep the detailed workload limits available for interviews.
 
 ## Reproduction
 

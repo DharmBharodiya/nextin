@@ -563,3 +563,59 @@ all contexts; initial full-duration-plus-120-second session validation remains
 mandatory. Stale/future/missing starts are rejected, and the runner's independent
 fresh-session gate remains unchanged. The failed export is retained, not silently
 rerun or relabeled as a passed harness run; raw point measurements remain available.
+
+## Measured baseline and résumé handoff
+
+[Full API report](API_BENCHMARKS.md) and
+[sanitized per-run JSON](metrics/2026-10-29-api.json) preserve all twelve attempts.
+All six scenario types ran. Seven attempts passed every runner check; the second
+polling run's 600 zero-error responses were recovered from raw points, without
+relabelling its failed export. The first claim attempt remains failed proof
+verification. The initial connection smoke remains a failed harness setup attempt.
+
+Both sequential repetitions passed 100 new joins with zero errors (p95
+502.169 / 549.514 ms). The 100-VU new-join burst failed with 100 timeouts; its
+post-drain inventory held 100 unique FIFO entries and one active offer against
+capacity one. This and the failed 1,000/minute scenario require join throughput
+hardening. Second sustained/burst attempts were not repeated after known overload.
+No product performance optimization or before/after improvement is claimed.
+
+Across the attempts, 116 sampled inventory checks and final/post-drain checks
+found no overselling, duplicate membership, invalid claims or FIFO violations.
+Observed lock waiters reached four; no deadlock counter increase was recorded.
+App/generator sampled peak working sets were 220,917,760 / 333,643,776 bytes.
+Hosted database CPU/memory remains unavailable; raw per-run CPU deltas, limitations
+and the distinction between HTTP completion and later commits are in the report.
+
+Latest validation: 184 unit cases across 20 files; 42 real PostgreSQL integration
+cases in required CI; 24 real-provider desktop/mobile browser cases locally, all
+passing in their final executions. This is 250 distinct cases, not code coverage.
+Lint, TypeScript and production build passed. The browser suite's earlier mobile
+timing failure and subsequent 24/24 rerun remain documented above.
+
+| Checkpoint on `feat/performance-hardening` | Full commit SHA | Required CI |
+| --- | --- | --- |
+| Session renewal / actual HTTP budget | `7591d0d9f4b2963744994bc2312f4f4220626581` | [40953485839](https://github.com/DharmBharodiya/nextin/actions/runs/40953485839), passed |
+| Admission browser synchronization | `2793100d1b35b1f9b5d674a7e62b6fb7ad7def5f` | [40956497814](https://github.com/DharmBharodiya/nextin/actions/runs/40956497814), passed |
+| Canonical immutable-proof comparison | `241a2641273e0a33e62c4dd34ae26bafe9e61722` | [40959950475](https://github.com/DharmBharodiya/nextin/actions/runs/40959950475), passed |
+| Stable start-time session gate | `31b4f48f96d9c8ca53fe82f8a31eb2246f65a4bf` | [40961236542](https://github.com/DharmBharodiya/nextin/actions/runs/40961236542), passed |
+
+Each was pushed and independently verified through the authenticated GitHub API:
+exact SHA/branch/push event, latest run attempt and required completed `validate`
+job. No merge was performed. The measured app stayed pinned independently of
+tooling commits. Final results documentation receives its own pushed CI checkpoint.
+
+Remaining Day 5 work: optimize network round trips while holding the per-drop join
+lock without weakening correctness; obtain a newly bounded comparison approval;
+measure the same failed workload before/after; repeat affected browser/load flows.
+The present results do not establish public high-traffic readiness or complete
+all Day 5 optimization/product-hardening requirements. No schema migration was
+added in this testing pass and no privileged credential is published.
+
+Final scoped cleanup completed: all 1,001 benchmark accounts removed. Read-only
+database verification returned zero users/drops/queue entries/offers/claims, nine
+migrations and no Cron extension. The exact owned benchmark server process was
+verified by its checkout/port before termination and its stopped state confirmed.
+The Auth ledger charged 7,687/8,008 units, including the conservative 500-unit
+legacy reserve; this is not an exact measured request total. Original development
+configuration/data was excluded. Private raw evidence remains ignored.

@@ -317,6 +317,48 @@
   },
   "apiLoad": {
     "approved": true,
+    "status": "partial baseline executed; failed sustained/burst targets",
+    "measurements": "2026-10-29-api.json",
+    "initialDNSBlocker": "resolved",
+    "cleanup": "verified; zero benchmark records and owned server stopped"
+  },
+  "latestValidation": {
+    "commit": "31b4f48f96d9c8ca53fe82f8a31eb2246f65a4bf",
+    "ciRun": "https://github.com/DharmBharodiya/nextin/actions/runs/40961236542",
+    "unit": {
+      "passed": 184,
+      "failed": 0,
+      "skipped": 0,
+      "files": 20
+    },
+    "postgresql": {
+      "passed": 42,
+      "failed": 0,
+      "skipped": 0,
+      "execution": "required CI disposable PostgreSQL"
+    },
+    "browser": {
+      "passed": 24,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "durationSeconds": 46.9,
+      "execution": "local real-provider desktop/mobile; earlier 23/24 failure retained in Day 5"
+    },
+    "combinedPassingCases": 250,
+    "lint": "passed",
+    "typecheck": "passed",
+    "productionBuild": "passed"
+  },
+  "apiBenchmark": {
+    "artifact": "2026-10-29-api.json",
+    "report": "../API_BENCHMARKS.md",
+    "applicationCommit": "3e272b1e56110fc28b6440f9025f6ad9c18fc3c5",
+    "status": "partial baseline; sustained and burst join targets failed; includes retained harness verification/export failures",
+    "optimizationComparison": null
+  },
+  "initialApiLoadStatus": {
+    "approved": true,
     "status": "blocked",
     "reason": "benchmark-only Supabase API hostname returns ENOTFOUND",
     "measurements": null
