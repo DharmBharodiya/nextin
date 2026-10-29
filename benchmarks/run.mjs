@@ -111,7 +111,8 @@ try {
   const started = performance.now();
   generator = spawn(binary, ["run", "--config", emptyConfig, "--include-system-env-vars=false", "--no-usage-report", "--new-machine-readable-summary=false",
     "--out", `json=${pointPath}`, "--env", `NEXTIN_BENCHMARK_FIXTURE=${fixturePath}`, "--env", `NEXTIN_BENCHMARK_SCENARIO=${record.scenario}`,
-    "--env", `NEXTIN_BENCHMARK_APPROVED_TARGET=${config.fingerprint}`, "--env", `NEXTIN_BENCHMARK_SUMMARY=${summaryPath}`, "benchmarks/nextin.k6.js"],
+    "--env", `NEXTIN_BENCHMARK_APPROVED_TARGET=${config.fingerprint}`, "--env", `NEXTIN_BENCHMARK_SUMMARY=${summaryPath}`,
+    "--env", `NEXTIN_BENCHMARK_STARTED_AT=${Date.now()}`, "benchmarks/nextin.k6.js"],
   { env: childEnvironment(), stdio: ["ignore", log, log], windowsHide: true });
   process.once("SIGINT", stopGenerator); process.once("SIGTERM", stopGenerator);
   let observationFailed = false;

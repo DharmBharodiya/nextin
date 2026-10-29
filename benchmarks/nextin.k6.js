@@ -5,14 +5,15 @@ import crypto from "k6/crypto";
 import { SharedArray } from "k6/data";
 import { check, sleep } from "k6";
 import { Counter, Rate } from "k6/metrics";
-import { workload, validateWorkloadFixture, claimProofPayload } from "./workloads.mjs";
+import { workload, validateWorkloadFixture, claimProofPayload, executionStart } from "./workloads.mjs";
 
 const inspectOnly = __ENV.NEXTIN_BENCHMARK_INSPECT === "1";
 const name = __ENV.NEXTIN_BENCHMARK_SCENARIO;
 const profile = workload(name);
 // Inspection may read options without a target/session file; executing in that mode aborts.
 const fixture = inspectOnly ? null : JSON.parse(open(__ENV.NEXTIN_BENCHMARK_FIXTURE));
-if (!inspectOnly) validateWorkloadFixture(fixture, name, __ENV.NEXTIN_BENCHMARK_APPROVED_TARGET);
+if (!inspectOnly) validateWorkloadFixture(fixture, name, __ENV.NEXTIN_BENCHMARK_APPROVED_TARGET,
+  executionStart(__ENV.NEXTIN_BENCHMARK_STARTED_AT, profile));
 const actors = new SharedArray("verified benchmark visitors", () => inspectOnly ? [] : JSON.parse(open(__ENV.NEXTIN_BENCHMARK_FIXTURE)).actors);
 if (fixture) delete fixture.actors;
 

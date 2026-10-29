@@ -546,3 +546,20 @@ all returned field values agreed. The harness now hashes a fixed tuple of all fo
 unit coverage checks both reordered equivalent objects and changes to each field.
 The original run remains failed verification; it is not retroactively certified.
 The second originally approved claim slot will verify canonical proof equality.
+
+The second claim slot passed canonical equality for all 100 responses: one new
+claim, 99 identical retries, 62.507 requests/s, p95 760.379 ms, p99 809.890 ms and
+zero HTTP/application errors. This is a short 20-VU retry burst, not sustained
+capacity. Both admission repetitions passed 1,000 allocated offers with no
+overselling (7.630/7.124 seconds, 131.062/140.375 offers per scenario-second).
+The first polling repetition passed all 600 requests from 100 VUs, with zero errors.
+
+The second polling repetition returned 600 HTTP responses with zero HTTP errors
+and preserved its 33 confirmed/33 offered/34 waiting cohort, but k6's summary
+context reinitialized the module and reevaluated session headroom against the
+end time. That incorrectly demanded time for another full run and prevented
+summary export. The runner now supplies a bounded execution-start timestamp for
+all contexts; initial full-duration-plus-120-second session validation remains
+mandatory. Stale/future/missing starts are rejected, and the runner's independent
+fresh-session gate remains unchanged. The failed export is retained, not silently
+rerun or relabeled as a passed harness run; raw point measurements remain available.

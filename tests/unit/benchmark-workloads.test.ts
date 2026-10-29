@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { profiles, workload, validateWorkloadFixture, claimProofPayload } from "../../benchmarks/workloads.mjs";
+import { profiles, workload, validateWorkloadFixture, claimProofPayload, executionStart } from "../../benchmarks/workloads.mjs";
 
 it("compares every immutable proof field independently of JSON object key order", () => {
   const proof = { id: "claim", offerId: "offer", referenceCode: "reference", confirmedAt: "2026-10-29T12:00:00.000Z" };
@@ -10,6 +10,16 @@ it("compares every immutable proof field independently of JSON object key order"
 });
 
 const now = Date.UTC(2026, 9, 15);
+it("keeps the original full-session lifetime gate through summary initialization without accepting stale runs", () => {
+  const profile = workload("polling");
+  const value = fixture("polling");
+  for (const actor of [value.owner, ...value.actors]) actor.expiresAt = now / 1000 + profile.deadlineSeconds + 125;
+  const summaryTime = now + 65000;
+  expect(() => validateWorkloadFixture(value, "polling", "a".repeat(64), executionStart(String(now), profile, summaryTime))).not.toThrow();
+  expect(() => validateWorkloadFixture(value, "polling", "a".repeat(64), summaryTime)).toThrow("lasting beyond");
+  for (const start of [undefined, "NaN", String(now + 1), String(now - 131000)])
+    expect(() => executionStart(start, profile, now)).toThrow("runner-assigned");
+});
 const identity = (index: number) => ({ id: `00000000-0000-4000-8000-${index.toString().padStart(12, "0")}`,
   expiresAt: now / 1000 + 3600, cookies: [{ name: "sb-aaaaaaaaaaaaaaaaaaaa-auth-token", value: "offline-fixture" }] });
 function fixture(name = "smoke") {

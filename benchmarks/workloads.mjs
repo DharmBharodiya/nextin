@@ -26,6 +26,13 @@ export function claimProofPayload(claim) {
   return JSON.stringify([claim.id, claim.offerId, claim.referenceCode, claim.confirmedAt]);
 }
 
+export function executionStart(value, profile, now = Date.now()) {
+  const start = Number(value);
+  if (!Number.isSafeInteger(start) || start <= 0 || start > now || now - start > (profile.deadlineSeconds + 30) * 1000)
+    throw new Error("A recent runner-assigned execution start is required.");
+  return start;
+}
+
 const uuid = value => typeof value === "string" && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
 export function validateVerifiedActors(profile, owner, actors, now = Date.now()) {
   if (!Array.isArray(actors) || actors.length !== profile.actors || !owner)
