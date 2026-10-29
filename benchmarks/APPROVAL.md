@@ -1,8 +1,8 @@
-# Isolated baseline — approved 2026-10-29, preflight blocked
+# Isolated baseline — approved 2026-10-29
 
 The user explicitly approved this bounded isolated baseline on 2026-10-29. The
-current benchmark-only API hostname returns ENOTFOUND; execution must wait for a
-successful fresh environment preflight. Development data remains excluded.
+corrected benchmark-only API hostname passed fresh verified-TLS preflight and the
+nine reviewed migrations were applied. Development data remains excluded.
 
 Target: the new empty Supabase project in ignored `.env.benchmark.local`, separate
 from development, with fingerprint
@@ -28,6 +28,10 @@ confirmation, PostgreSQL 17.11/READ COMMITTED, zero users/drops and no Cron.
 - Create at most 13 scoped launches: one three-join smoke and two repetitions of
   each of the six profiles below. A failed attempt consumes its slot. No unbounded
   retry loop or automatic extra optimization workload is authorized.
+- The user subsequently approved exactly one replacement smoke after the initial
+  three requests failed at the local IPv4/IPv6 connection boundary. This raises
+  the total to 14 launch slots, 4,006 timed requests and 14 canaries. The failed
+  attempt remains recorded; all other profile/account/Auth budgets are unchanged.
 - Keep Cron disabled for every repetition; use the existing server processing
   paths. Do not change the original development project's data, settings or Cron.
 - Clean up only recorded launches and scope-verified test accounts after evidence
@@ -67,6 +71,7 @@ without provider metrics. A local app/generator sharing Windows is a documented
 limitation. No optimization or improvement percentage is claimed before measurement.
 
 The actual user confirmation, expiry and these bounds are recorded in ignored
-`.benchmarks/approval.json`; setup/runner commands require that record. No target
-setup or load has run. Restore the benchmark endpoint and verify the project is
-still isolated before using this approval.
+`.benchmarks/approval.json`; setup/runner commands require that record. All 1,001
+scoped accounts were created. Session renewal stays within the original Auth
+request budget. The first failed smoke created zero queue entries; retain its
+evidence separately from successful measurements.

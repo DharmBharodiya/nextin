@@ -39,6 +39,14 @@ export function loopbackHosts(address) {
   return { localhost: address };
 }
 
+// Count actual HTTP attempts, including requests initiated internally by the SDK.
+export function budgetedAuthFetch(takeRequest, fetcher = fetch) {
+  return async (...args) => {
+    takeRequest();
+    return fetcher(...args);
+  };
+}
+
 export function readApproval(config) {
   let approval;
   try { approval = JSON.parse(readFileSync(".benchmarks/approval.json", "utf8")); }

@@ -8,7 +8,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { readBenchmarkEnvironment, connectBenchmarkDatabase, reportBenchmarkFailure } from "./config.mjs";
-import { readApproval, privateDirectory, writePrivateJSON, ownedAuthFixture, migrationDigest, readAppState, assertRunBudget } from "./control.mjs";
+import { readApproval, privateDirectory, writePrivateJSON, ownedAuthFixture, migrationDigest, readAppState, assertRunBudget, budgetedAuthFetch } from "./control.mjs";
 import { workload, validateWorkloadFixture, validateVerifiedActors } from "./workloads.mjs";
 import { seedBenchmarkDrop, removeBenchmarkDrop } from "./fixtures.mjs";
 import { inspectInventory, assertInventory } from "./observe.mjs";
@@ -29,12 +29,11 @@ try {
   if (registry.scope !== approval.scope || registry.targetFingerprint !== config.fingerprint || registry.accounts.length > approval.maxAccounts || registry.drops.length > approval.maxRuns)
     throw new Error("Registry does not match approved scope/budget");
   const save = () => writePrivateJSON(registryPath, registry);
-  const authRequest = async operation => {
+  const authFetch = budgetedAuthFetch(() => {
     if (registry.authRequests >= approval.maxAuthRequests) throw new Error("Auth setup request budget exhausted");
     registry.authRequests++;
     save();
-    return operation();
-  };
+  });
   stage = "verified database scope check";
   database = connectBenchmarkDatabase(config);
   const [settings] = await database`select current_setting('default_transaction_isolation') as isolation,
@@ -59,7 +58,7 @@ try {
     console.log("Nine reviewed migrations applied/verified on the approved isolated target. No Cron job installed.");
   } else if (command === "provision") {
     stage = "scoped confirmed Auth fixture provisioning";
-    const admin = createClient(config.supabaseURL, config.adminKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const admin = createClient(config.supabaseURL, config.adminKey, { global: { fetch: authFetch }, auth: { persistSession: false, autoRefreshToken: false } });
     if (!registry.accounts.length) {
       registry.accounts = Array.from({ length: approval.maxAccounts }, (_, index) => ({
         id: randomUUID(), email: `${approval.scope}-${index}@example.test`, password: randomBytes(24).toString("base64url"), cookies: [],
@@ -68,12 +67,12 @@ try {
     }
     let lastGrant = 0;
     for (const [index, account] of registry.accounts.entries()) {
-      const found = await authRequest(() => admin.auth.admin.getUserById(account.id));
+      const found = await admin.auth.admin.getUserById(account.id);
       let user = found.data?.user;
       if (found.error && found.error.status !== 404) throw new Error("Auth fixture lookup failed");
       if (!user) {
-        const result = await authRequest(() => admin.auth.admin.createUser({ id: account.id, email: account.email, password: account.password,
-          email_confirm: true, app_metadata: { nextin_benchmark_scope: approval.scope } }));
+        const result = await admin.auth.admin.createUser({ id: account.id, email: account.email, password: account.password,
+          email_confirm: true, app_metadata: { nextin_benchmark_scope: approval.scope } });
         if (result.error) throw new Error("Auth fixture creation failed");
         user = result.data.user;
       }
@@ -81,12 +80,14 @@ try {
       if (!account.expiresAt || account.expiresAt * 1000 < Date.now() + 600000) {
         await setTimeout(Math.max(0, 2250 - (Date.now() - lastGrant)));
         lastGrant = Date.now();
-        const cookies = new Map(account.cookies.map(cookie => [cookie.name, cookie]));
-        const client = createServerClient(config.supabaseURL, config.publicKey, { cookies: {
+        // A fresh password grant must not initialize with an expired session:
+        // SSR initialization would refresh it before the explicit sign-in.
+        const cookies = new Map();
+        const client = createServerClient(config.supabaseURL, config.publicKey, { global: { fetch: authFetch }, cookies: {
           getAll: () => [...cookies.values()],
           setAll: values => values.forEach(cookie => cookie.options?.maxAge === 0 ? cookies.delete(cookie.name) : cookies.set(cookie.name, { name: cookie.name, value: cookie.value })),
         } });
-        const result = await authRequest(() => client.auth.signInWithPassword({ email: account.email, password: account.password }));
+        const result = await client.auth.signInWithPassword({ email: account.email, password: account.password });
         if (result.error || result.data.user?.id !== account.id || !result.data.user.email_confirmed_at || !result.data.session?.expires_at)
           throw new Error("Real verified fixture sign-in failed");
         account.cookies = [...cookies.values()].filter(cookie => cookie.name.includes("-auth-token"));
@@ -132,12 +133,12 @@ try {
     const [remaining] = await database`select (select count(*)::int from public.drops) as drops, (select count(*)::int from public.queue_entries) as entries`;
     if (remaining.drops || remaining.entries) throw new Error("Unrelated data remains; refusing Auth cleanup");
     if (command === "cleanup") {
-      const admin = createClient(config.supabaseURL, config.adminKey, { auth: { persistSession: false, autoRefreshToken: false } });
+      const admin = createClient(config.supabaseURL, config.adminKey, { global: { fetch: authFetch }, auth: { persistSession: false, autoRefreshToken: false } });
       for (const account of registry.accounts) {
-        const found = await authRequest(() => admin.auth.admin.getUserById(account.id));
+        const found = await admin.auth.admin.getUserById(account.id);
         if (found.error?.status === 404) continue;
         if (found.error || !ownedAuthFixture(found.data?.user, account, approval.scope)) throw new Error("Unowned fixture; refusing deletion");
-        const removed = await authRequest(() => admin.auth.admin.deleteUser(account.id));
+        const removed = await admin.auth.admin.deleteUser(account.id);
         if (removed.error) throw new Error("Scoped Auth cleanup failed");
         account.cookies = []; delete account.password; delete account.expiresAt; save();
       }

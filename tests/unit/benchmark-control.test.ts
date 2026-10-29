@@ -1,7 +1,32 @@
 // @vitest-environment node
-import { expect, it } from "vitest";
-import { validateApproval, ownedAuthFixture, childEnvironment, appEnvironment, assertRunBudget, loopbackHosts } from "../../benchmarks/control.mjs";
+import { expect, it, vi } from "vitest";
+import { createServerClient } from "@supabase/ssr";
+import { validateApproval, ownedAuthFixture, childEnvironment, appEnvironment, assertRunBudget, loopbackHosts, budgetedAuthFetch } from "../../benchmarks/control.mjs";
 const now = Date.UTC(2026, 9, 15);
+it("counts every actual Auth HTTP attempt and refuses traffic after the finite budget", async () => {
+  let requests = 0;
+  const network = vi.fn(async () => new Response("{}"));
+  const guarded = budgetedAuthFetch(() => { if (requests >= 2) throw new Error("budget exhausted"); requests++; }, network);
+  await guarded("https://fixture.invalid");
+  await guarded("https://fixture.invalid");
+  await expect(guarded("https://fixture.invalid")).rejects.toThrow("budget exhausted");
+  expect(network).toHaveBeenCalledTimes(2);
+  expect(requests).toBe(2);
+});
+it("initializes a fresh SSR password session without an implicit refresh request", async () => {
+  const network = vi.fn(async (input: RequestInfo | URL) => {
+    expect(String(input)).toContain("/auth/v1/token");
+    return new Response(JSON.stringify({ error: "invalid_grant", error_description: "Offline fixture" }),
+      { status: 400, headers: { "Content-Type": "application/json" } });
+  });
+  const client = createServerClient("https://fixture.supabase.co", "offline-public-key", {
+    global: { fetch: budgetedAuthFetch(() => {}, network) }, cookies: { getAll: () => [], setAll: () => {} },
+  });
+  const result = await client.auth.signInWithPassword({ email: "offline@example.test", password: "offline" });
+  expect(result.error).toBeTruthy();
+  expect(network).toHaveBeenCalledTimes(1);
+  expect(String(network.mock.calls[0]?.[0])).toContain("grant_type=password");
+});
 const approval = () => ({ version: 1, approved: true, targetFingerprint: "a".repeat(64), appOrigin: "http://localhost:3200",
   scope: "nextin-bench-offline-test", cron: "disabled", allowMigrations: true, allowAuthFixtures: true, allowCleanup: true,
   confirmation: "Offline unit fixture only", expiresAt: new Date(now + 86400000).toISOString(), maxAccounts: 1001, maxRuns: 13,

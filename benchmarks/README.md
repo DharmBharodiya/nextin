@@ -1,6 +1,7 @@
 # Controlled Day 5 benchmarks
 
-No benchmark target or load budget is approved yet. `preflight.mjs` is read-only:
+The isolated baseline and one replacement smoke are approved; see
+[the exact bounds and execution status](APPROVAL.md). `preflight.mjs` is read-only:
 it does not migrate, seed, authenticate users, install Cron or send application load.
 Do not substitute the development environment. Follow the checkpoint/CI gate in
 AGENTS and the audit/measurement policy in [DAY_5](../docs/DAY_5.md).

@@ -485,3 +485,25 @@ localhost to the same Node-resolved loopback address via k6's hosts configuratio
 preserving the canonical Host/Origin and rejecting nonloopback addresses.
 A separately approved replacement smoke can add at most one smoke slot; other
 profile budgets are unchanged. No replacement is inferred from a failed run.
+
+The user explicitly approved the replacement smoke and continuation. The private
+approval now permits 14 total slots, with exactly one additional smoke/canary;
+the original failed attempt remains recorded. During the pause, the owned server
+exited and early fixture sessions expired. Verified the recorded PID no longer
+existed before repairing private server state and restarting the same pinned
+production build. Session renewal uses the existing paced provisioner and the
+original 8,008-request Auth budget; it is excluded from benchmark measurements.
+Fresh local unit execution passed all 180 cases across 20 files, including the
+two loopback/approval regression tests added after the earlier 178-case report.
+
+Renewal stopped on a provider 429 before replacement smoke. Root cause: loading
+expired cookies into a fresh SSR client triggered an implicit initialization
+refresh before its explicit password grant, exceeding the intended token pacing.
+Renewal now starts with an empty cookie jar. The provisioner counts every actual
+SDK HTTP attempt through its fetch boundary, including internal requests, rather
+than only counting high-level SDK operations. Added offline regression tests for
+the finite HTTP budget and a single password grant without an implicit refresh.
+Provider limits are unchanged. The old high-level counter reached 3,093; reserve
+500 additional budget units conservatively for its uninstrumented internal
+requests (not a measured request count). Subsequent HTTP attempts are counted
+individually within the original 8,008 limit, including scoped cleanup.
