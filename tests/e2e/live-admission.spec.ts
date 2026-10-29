@@ -55,7 +55,13 @@ test("visitor sees saved waiting, claims once, retains confirmation and cannot c
     await expect(page.getByRole("button", { name: "Claim invitation" })).toHaveCount(0);
     stage = "actual offer and claim";
     await page.goto(`/d/${created[1].slug}/status`);
+    const joining = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith(`/api/queue/${created[1].slug}`));
     await page.getByRole("button", { name: "Join the queue" }).click();
+    const joinResponse = await joining;
+    expect(joinResponse.status()).toBe(201);
+    const membership = await joinResponse.json();
+    expect(membership.created).toBe(true);
+    expect(membership.queue.entry.status).toBe("offered");
     await expect(page.getByRole("heading", { name: "An invitation is ready." })).toBeVisible();
     await expect(page.getByTestId("offer-countdown")).toHaveText(/^[0-5]:\d{2}$/);
     await expect(page.getByTestId("queue-number")).toHaveText("#1");

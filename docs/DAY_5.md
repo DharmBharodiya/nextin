@@ -507,3 +507,20 @@ Provider limits are unchanged. The old high-level counter reached 3,093; reserve
 500 additional budget units conservatively for its uninstrumented internal
 requests (not a measured request count). Subsequent HTTP attempts are counted
 individually within the original 8,008 limit, including scoped cleanup.
+
+A fresh full browser run passed 23 cases and failed the mobile admission case:
+the five-second offer-heading assertion started before awaiting its real join
+response. The UI's request deadline is eight seconds. The test now waits for that
+specific POST, asserts HTTP 201, a newly saved membership and actual offered
+status, then retains the existing five-second heading assertion. No application
+timeout, server behavior, security check or existing assertion was weakened.
+The focused mobile journey passed with those additional response assertions;
+the subsequent complete desktop/mobile regression run passed all 24 cases in
+46.9 seconds, with zero skipped or flaky cases. Scoped browser fixtures were
+cleaned. Fresh lint, TypeScript, 182 unit cases and production build also passed.
+
+Session-renewal fix `7591d0d9f4b2963744994bc2312f4f4220626581` was pushed on
+`feat/performance-hardening`; required `validate` passed in
+[40953485839](https://github.com/DharmBharodiya/nextin/actions/runs/40953485839),
+independently verified via authenticated API and latest-attempt job results.
+Its logs confirm 42 PostgreSQL cases passed with zero failures/skips.
