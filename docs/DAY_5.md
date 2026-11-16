@@ -650,3 +650,13 @@ table schema. Exact commit/CI evidence follows after the pushed run finishes.
 The October 29 benchmark artifacts remain historical. Its approval expired;
 new target verification and an explicit bounded comparison approval are required
 before setup/load. No new throughput figure or improvement percentage is claimed.
+
+Checkpoint `71e1476a9d39d8f35fa73202ebeeb13adbcb641a` was pushed; exact
+[CI 43941194662](https://github.com/DharmBharodiya/nextin/actions/runs/43941194662)
+failed its PostgreSQL job (45 passed, one failed). The new isolation test attempted
+to construct Drizzle from a raw postgres-js transaction without driver options;
+it threw a parser-options TypeError before reaching the function. Feature work
+stopped and failure logs were retrieved. The corrective test uses the existing
+Drizzle transaction API with the requested isolation level, preserving SQLSTATE
+25001, counter-rollback and normal-retry assertions. No product/security checks
+were relaxed, and no hosted migration/load occurred while CI was failing.

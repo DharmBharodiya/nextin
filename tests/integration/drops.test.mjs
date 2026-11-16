@@ -213,8 +213,8 @@ test("queue counter exhaustion refuses new membership but preserves duplicate re
 test("atomic queue joining rejects unsupported isolation without consuming a position", async () =>
   queueFixture(async ({ id, slug }) => {
     for (const isolation of ["repeatable read", "serializable"]) {
-      await assert.rejects(client.begin(`isolation level ${isolation}`, tx =>
-        joinQueueTransaction(drizzle(tx, { schema }), slug, ownerId)),
+      await assert.rejects(queueDatabase.transaction(tx =>
+        joinQueueTransaction(tx, slug, ownerId), { isolationLevel: isolation }),
       error => (error.cause?.code || error.code) === "25001");
     }
     const [row] = await client`select next_entry_number from public.drops where id = ${id}`;
