@@ -206,6 +206,15 @@ and prevents overlapping join/poll operations. Offline/errors retain labeled las
 data; a 401 hides private entry data and offers sign-in with a safe launch return.
 404 hides unavailable entries. All three existing themes share the approved tokens.
 
+Unknown mutation outcomes (lost/aborted responses or server failures after a
+possible commit) trigger one status GET after the in-flight mutation ends. The
+client does not automatically send another join/claim. A failed recovery read
+retains labeled last data and returns to ordinary manual/reconnection/visible
+polling recovery; it cannot create a confirmation. A recovery 401 hides private
+membership/proof and requires verified sign-in as usual. Read deadlines and claim
+deadlines are unchanged. Browser tests execute a real join and drop only its
+response, proving recovery from persisted state without a second POST.
+
 The Day 3 local validation ran 98 unit tests, 16 live PostgreSQL tests, and all 22
 desktop/mobile browser tests. The additional distinct-visitor PostgreSQL case is
 restricted to disposable CI fixtures. Existing Day 2 auth, launch management,

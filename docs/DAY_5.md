@@ -660,3 +660,32 @@ stopped and failure logs were retrieved. The corrective test uses the existing
 Drizzle transaction API with the requested isolation level, preserving SQLSTATE
 25001, counter-rollback and normal-retry assertions. No product/security checks
 were relaxed, and no hosted migration/load occurred while CI was failing.
+
+Corrective checkpoint `1a565043387a8cfa58756e521c0b9ac87132e203` passed exact
+[CI 43941931549](https://github.com/DharmBharodiya/nextin/actions/runs/43941931549),
+including all 46 PostgreSQL cases, independently verified by authenticated API
+and latest-attempt required `validate` result. Migration 0009 was then applied
+to the authorized development/test database after its non-destructive review:
+ten applied migrations, zero pending, all checksums matched; TLS certificate and
+hostname verification remained enabled. No benchmark or production migration ran.
+
+The next checkpoint hardens unknown mutation outcomes. Joining/claiming can commit
+before a response is lost; the waiting room now performs one authoritative status
+GET after network/abort/server failures instead of automatically repeating a POST.
+A failed recovery GET does not loop or invent success, and a 401 hides private
+state. Existing polling, offline behavior, eight-second request deadline, layout
+and server-side confirmation authority are preserved.
+
+Local lint, TypeScript, production build and all 196 unit cases passed. All 24
+real-provider desktop/mobile browser cases passed in 34.3 seconds with no skips
+or flaky cases, using the authorized account and scoped fixture cleanup. The
+visitor journey forwarded a real authenticated join, observed HTTP 201, aborted
+only the browser response, then recovered entry #1 by GET without another POST.
+Further concurrent retries still returned that same membership and one offer.
+No load test or throughput claim is included in this browser regression.
+
+Read-only benchmark preflight on November 16 failed Auth DNS resolution
+(`ENOTFOUND`). The user was asked to restore/verify the isolated project and its
+ignored benchmark configuration; development configuration remains separate.
+Implementation and ordinary tests continue, but new setup/load awaits restored
+connectivity, isolation verification and renewed explicit budget approval.
