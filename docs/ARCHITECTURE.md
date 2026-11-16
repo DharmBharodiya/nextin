@@ -9,6 +9,14 @@ Admin credentials are restricted to scoped fixture provisioning/cleanup. Private
 artifacts stay in ignored `.benchmarks/`, outside CI browser uploads. There is no
 benchmark-only application route, identity bypass, new service or engine change.
 
+Comparison approvals pin one/two full app revisions and an explicit migration
+count/digest. Per-version build state allows both builds before session provisioning
+and sequential serving on the same port. Fixtures and registry attempts bind to
+their app SHA; total run budgets remain shared, with per-app repetition limits.
+The runner refuses dirty harness source and records its SHA separately from the
+app SHA. Migration setup requires an intact known prefix of applied migrations;
+Auth setup reserves two cleanup HTTP attempts per recorded identity.
+
 Day 5 continuation replaces the multi-round-trip join transaction with the
 server-only `nextin_join_queue(text, uuid)` function (migration 0009). It keeps the
 same drop lock, duplicate-before-counter ordering, database-time eligibility and

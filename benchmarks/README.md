@@ -1,7 +1,8 @@
 # Controlled Day 5 benchmarks
 
-The isolated baseline and one replacement smoke are approved; see
-[the exact bounds and execution status](APPROVAL.md). `preflight.mjs` is read-only:
+The historical October baseline attempts and failures are documented in
+[its exact bounds and outcome](APPROVAL.md). Its approval expired; the November
+comparison is a separate proposal requiring fresh approval. `preflight.mjs` is read-only:
 it does not migrate, seed, authenticate users, install Cron or send application load.
 Do not substitute the development environment. Follow the checkpoint/CI gate in
 AGENTS and the audit/measurement policy in [DAY_5](../docs/DAY_5.md).
@@ -83,6 +84,20 @@ creation and benchmark execution remain gated separately.
 
 ## Approved setup commands
 
+For the proposed November comparison, read
+[COMPARISON_APPROVAL.md](COMPARISON_APPROVAL.md); it is not authorized by the
+historical October baseline. Fresh private approval must include `migrationCount`,
+the reviewed migration digest, one/two explicit full `appCommits`, and
+`maxRepetitions` (one or two per scenario per app), as well as the existing target,
+scope, finite budgets, expiry and actual user confirmation. Old records lacking
+these fields fail before network. Failed/cleaned attempts still consume slots;
+switching the app source does not refund the total budget.
+
+Migration setup accepts only the reviewed count and intact ordered prefix of
+known hashes/timestamps; a gap, duplicate or changed applied checksum stops setup.
+The repository contains ten migration sources now; no count is silently inferred from an
+old nine-migration approval.
+
 Review [the concrete approval proposal](APPROVAL.md) first. After explicit consent,
 record the matching target fingerprint, migration digest, scope, expiry, allowed
 scenarios and finite budgets in ignored `.benchmarks/approval.json`. No approved
@@ -105,8 +120,9 @@ Stop and inspect failures rather than broadening a query or raising a budget sil
 Use `node benchmarks/prepare.mjs cleanup-drops` after a completed run and before
 preparing the next one. It removes only recorded launches and retains the verified
 account/session pool. Run slots stay consumed; data cleanup does not reset budgets.
-Setup and execution both enforce one smoke and at most two attempts per other
-profile; an unused total slot cannot authorize extra sustained traffic.
+Setup and execution enforce one smoke per approved app (plus any separately
+approved replacement) and the approved one/two attempts per other profile/app;
+the total run ceiling remains shared. An unused slot cannot authorize extra traffic.
 Both cleanup commands refuse an active validating/running workload. After all
 evidence is saved, `cleanup` also removes scope-verified test accounts. Interrupted
 run records require investigation/recovery before cleanup. Dead tuples, provider
@@ -128,6 +144,16 @@ other test secrets. Its source SHA, target and owned process ID are recorded.
 Stop with Ctrl+C in that terminal; it terminates only its own child process.
 Fixture manifests record that actual app revision, so later documentation commits
 cannot silently relabel the application under measurement.
+
+For a two-source comparison, use `node benchmarks/app.mjs build <approved-full-sha>`
+for each revision **before** provisioning sessions. Per-revision build state stays
+inside the private scope. Start an existing build with
+`node benchmarks/app.mjs serve <approved-full-sha>`, stop it before switching,
+then serve the other saved build. Both use the same origin/database and retain
+the public-build/server-runtime credential separation. Unapproved revisions,
+mismatched build state and simultaneous servers are refused. Every registry run
+is bound to its app revision; the runner requires clean committed harness source
+and records its own SHA separately from the measured app SHA.
 
 ## Guarded measurements
 

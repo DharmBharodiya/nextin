@@ -54,6 +54,11 @@ const stopGenerator = () => generator?.kill("SIGTERM");
 try {
   const config = readBenchmarkEnvironment();
   const approval = readApproval(config);
+  const gitOptions = { encoding: "utf8", env: childEnvironment() };
+  const gitArgs = ["-c", `safe.directory=${process.cwd().replaceAll("\\", "/")}`];
+  if (execFileSync("git", [...gitArgs, "status", "--porcelain"], gitOptions).trim())
+    throw new Error("Commit and verify the benchmark harness before measuring");
+  const harnessCommit = execFileSync("git", [...gitArgs, "rev-parse", "HEAD"], gitOptions).trim();
   const runId = process.argv[2];
   if (typeof runId !== "string" || !new RegExp(`^${approval.scope}-r[0-9]{2}$`).test(runId)) throw new Error("Invalid run ID");
   const directory = privateDirectory(approval.scope);
@@ -62,14 +67,14 @@ try {
   record = registry.drops.find(drop => drop.runId === runId);
   if (registry.targetFingerprint !== config.fingerprint || registry.scope !== approval.scope || !record || record.status !== "prepared" ||
       registry.drops.length > approval.maxRuns || !approval.scenarios.includes(record.scenario)) throw new Error("Only a prepared, unused approved run may execute");
-  assertRunBudget(approval, registry.drops, record.scenario);
+  assertRunBudget(approval, registry.drops, record.scenario, false, record.appCommit);
   const fixturePath = join(directory, `${runId}.json`);
   const fixture = JSON.parse(readFileSync(fixturePath, "utf8"));
   const profile = validateWorkloadFixture(fixture, record.scenario, config.fingerprint);
   if (fixture.drop.id !== record.plan.id || fixture.drop.slug !== record.plan.slug || fixture.owner.id !== record.plan.ownerId)
     throw new Error("Fixture does not match recorded launch");
   const app = readAppState(config, approval);
-  if (app.status !== "running" || !Number.isInteger(app.pid) || app.pid <= 0 || app.appCommit !== fixture.appCommit)
+  if (app.status !== "running" || !Number.isInteger(app.pid) || app.pid <= 0 || app.appCommit !== fixture.appCommit || record.appCommit !== fixture.appCommit)
     throw new Error("Run requires the matching isolated production server");
   const binary = resolve(".benchmarks/tools", process.platform === "win32" ? "k6-v2.3.0-windows-amd64/k6.exe" : "k6-v2.3.0-linux-amd64/k6");
   if (!/\bv2\.3\.0\b/.test(execFileSync(binary, ["version"], { encoding: "utf8", env: childEnvironment() }))) throw new Error("Pinned k6 version required");
@@ -94,7 +99,7 @@ try {
   const summaryPath = join(directory, `${runId}.summary.json`);
   const pointPath = join(directory, `${runId}.points.json`);
   evidencePath = join(directory, `${runId}.evidence.json`);
-  evidence = { runId, scenario: record.scenario, appCommit: app.appCommit, targetFingerprint: config.fingerprint,
+  evidence = { runId, scenario: record.scenario, appCommit: app.appCommit, harnessCommit, targetFingerprint: config.fingerprint,
     status: "running", startedAt: new Date().toISOString(), cron: "disabled", poolSize: 5,
     environment: { os: platform(), release: release(), node: process.version, cpuModel: cpus()[0]?.model,
       logicalCPUs: cpus().length, hostMemoryBytes: totalmem(), databaseCPU: "unavailable", databaseMemory: "unavailable" },

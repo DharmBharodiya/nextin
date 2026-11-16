@@ -689,3 +689,33 @@ Read-only benchmark preflight on November 16 failed Auth DNS resolution
 ignored benchmark configuration; development configuration remains separate.
 Implementation and ordinary tests continue, but new setup/load awaits restored
 connectivity, isolation verification and renewed explicit budget approval.
+
+Recovery checkpoint `de0b157066a88a1fb4c64f2580d5b49f41fbde22` passed exact
+[CI 43943359692](https://github.com/DharmBharodiya/nextin/actions/runs/43943359692),
+independently verified through the authenticated API and latest-attempt required
+`validate` job. The user restored the paused/unhealthy Supabase projects. Fresh
+read-only benchmark preflight then passed with the original separate fingerprint,
+PostgreSQL 17.11/READ COMMITTED, verified TLS/hostname, confirmed-email Auth,
+zero users/drops, nine matching applied migrations, one pending and no Cron.
+
+The comparison-tooling checkpoint pins approved app SHAs in build state, manifests
+and registry attempts; allows prebuilding both versions before session creation;
+records clean committed harness source separately; and preserves total budgets
+while enforcing per-version repetition limits. Reviewed migration count/digest and
+an intact applied-history prefix replace the obsolete hardcoded nine-source gate.
+Auth setup preserves the scoped cleanup reserve. Offline tests reject unapproved
+sources, missing/duplicate source lists, invalid repetition/count budgets, changed
+or non-prefix migration histories, and cross-source budget refunds.
+
+[The exact new pilot proposal](../benchmarks/COMPARISON_APPROVAL.md) compares
+baseline `3e272b1e56110fc28b6440f9025f6ad9c18fc3c5` with the CI-passing optimized
+`de0b157066a88a1fb4c64f2580d5b49f41fbde22`. It requests at most 101 real identities,
+1,001 Auth HTTP attempts, six scoped launches, 406 timed requests and six canaries.
+Both use the same ten-migration database; only migration 0009 is pending there.
+No new approved private record, benchmark migration, fixture/account setup or load
+has been created. The proposed smaller pilot precedes a separately approved
+1,000-joins/minute comparison; there is still no new measured performance result.
+
+Local lint, TypeScript, all 198 unit cases and production build passed for the
+comparison controls. The preceding real-provider 24-case browser regression and
+46-case CI PostgreSQL run remain the integration evidence for unchanged app code.

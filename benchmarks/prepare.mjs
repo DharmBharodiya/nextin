@@ -8,7 +8,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { readBenchmarkEnvironment, connectBenchmarkDatabase, reportBenchmarkFailure } from "./config.mjs";
-import { readApproval, privateDirectory, writePrivateJSON, ownedAuthFixture, migrationDigest, readAppState, assertRunBudget, budgetedAuthFetch } from "./control.mjs";
+import { readApproval, privateDirectory, writePrivateJSON, ownedAuthFixture, migrationDigest, readAppState, assertRunBudget, budgetedAuthFetch, assertMigrationHistory } from "./control.mjs";
 import { workload, validateWorkloadFixture, validateVerifiedActors } from "./workloads.mjs";
 import { seedBenchmarkDrop, removeBenchmarkDrop } from "./fixtures.mjs";
 import { inspectInventory, assertInventory } from "./observe.mjs";
@@ -30,7 +30,9 @@ try {
     throw new Error("Registry does not match approved scope/budget");
   const save = () => writePrivateJSON(registryPath, registry);
   const authFetch = budgetedAuthFetch(() => {
-    if (registry.authRequests >= approval.maxAuthRequests) throw new Error("Auth setup request budget exhausted");
+    const cleanupReserve = command === "cleanup" ? 0 : registry.accounts.length * 2;
+    if (registry.authRequests >= approval.maxAuthRequests - cleanupReserve)
+      throw new Error("Auth setup request budget exhausted; scoped cleanup remains reserved");
     registry.authRequests++;
     save();
   });
@@ -53,9 +55,9 @@ try {
     const files = readMigrationFiles({ migrationsFolder: "./drizzle" });
     const [metadata] = await database`select to_regclass('drizzle.__drizzle_migrations') is not null as exists`;
     const applied = metadata.exists ? await database`select hash, created_at from drizzle.__drizzle_migrations` : [];
-    if (files.length !== 9 || applied.some(row => !files.some(file => file.hash === row.hash && file.folderMillis === Number(row.created_at)))) throw new Error("Reviewed migration set changed");
+    assertMigrationHistory(files, applied, approval.migrationCount);
     await migrate(drizzle(database), { migrationsFolder: "./drizzle" });
-    console.log("Nine reviewed migrations applied/verified on the approved isolated target. No Cron job installed.");
+    console.log(`${files.length} reviewed migrations applied/verified on the approved isolated target. No Cron job installed.`);
   } else if (command === "provision") {
     stage = "scoped confirmed Auth fixture provisioning";
     const admin = createClient(config.supabaseURL, config.adminKey, { global: { fetch: authFetch }, auth: { persistSession: false, autoRefreshToken: false } });
@@ -99,7 +101,8 @@ try {
     console.log("Private session registry saved outside Git/CI artifacts. No application load sent.");
   } else if (command === "fixture") {
     stage = "bounded launch fixture creation";
-    assertRunBudget(approval, registry.drops, scenario, true);
+    const { appCommit } = readAppState(config, approval);
+    assertRunBudget(approval, registry.drops, scenario, true, appCommit);
     const profile = workload(scenario);
     if (registry.accounts.length < profile.actors + 1 || registry.drops.length >= approval.maxRuns) throw new Error("Fixture account/run budget exhausted");
     const [owner, ...accounts] = registry.accounts;
@@ -108,12 +111,11 @@ try {
     const plan = { id: randomUUID(), ownerId: owner.id, slug: `${runId}-${scenario}`,
       mode: profile.freshJoins ? "empty" : scenario === "admission" ? "waiting" : scenario,
       visitorIds: profile.freshJoins ? [] : actors.map(actor => actor.id) };
-    const { appCommit } = readAppState(config, approval);
     const manifest = { version: 1, runId, scenario, targetFingerprint: config.fingerprint, appOrigin: config.appOrigin, appCommit,
       owner: { id: owner.id, cookies: owner.cookies, expiresAt: owner.expiresAt }, actors,
       drop: { id: plan.id, slug: plan.slug } };
     validateVerifiedActors(profile, manifest.owner, actors); // Reject stale sessions BEFORE seeding.
-    const record = { plan, runId, scenario, status: "planned" };
+    const record = { plan, runId, scenario, appCommit, status: "planned" };
     registry.drops.push(record); save();
     const drop = await seedBenchmarkDrop(database, plan);
     manifest.drop = { id: drop.id, slug: drop.slug, capacity: drop.capacity, offerId: drop.offerId };
