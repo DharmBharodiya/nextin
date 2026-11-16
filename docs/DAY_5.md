@@ -619,3 +619,34 @@ verified by its checkout/port before termination and its stopped state confirmed
 The Auth ledger charged 7,687/8,008 units, including the conservative 500-unit
 legacy reserve; this is not an exact measured request total. Original development
 configuration/data was excluded. Private raw evidence remains ignored.
+
+## Continuation — 2026-11-16
+
+Resumed from clean `feat/performance-hardening` at
+`81d6407b29962dbd62c36ec58b53c3a410872370`, still based on latest main
+`cd7d994cbcf6fe1ac8739de16f0f403d179cf7d1`. Fetched remote refs and independently
+verified exact-SHA push CI and required `validate` success for both branches via
+authenticated GitHub API ([main](https://github.com/DharmBharodiya/nextin/actions/runs/38770544932),
+[feature](https://github.com/DharmBharodiya/nextin/actions/runs/40964054858)).
+This continues Day 5, without starting Day 6 or merging the branch.
+
+First checkpoint moves the measured join contention candidate into a single
+PostgreSQL function through migration 0009. Locking, FIFO numbering, duplicate
+retry ordering, capacity eligibility, private projections, database deadlines and
+the independent verified-session boundary remain enforced. No pool increase,
+timeout relaxation, cache substitution or new infrastructure is introduced.
+Admission and snapshot recovery remain separate from durable membership creation.
+
+Regression coverage adds integer-limit retry behavior, unsupported isolation,
+revoked client execution and an organizer-pause race with an observed real lock
+barrier. Existing concurrent duplicate/distinct joins, rollback and claim/admission
+tests exercise the new primitive. Local lint, TypeScript and all 190 unit cases
+passed. Real PostgreSQL tests await the disposable CI service; no local PostgreSQL
+or Docker executable is available. No hosted migration, live browser run or load
+has been performed for this checkpoint. The local production build passed, and
+all ten migration sources parse; the new custom snapshot preserves the existing
+table schema. Exact commit/CI evidence follows after the pushed run finishes.
+
+The October 29 benchmark artifacts remain historical. Its approval expired;
+new target verification and an explicit bounded comparison approval are required
+before setup/load. No new throughput figure or improvement percentage is claimed.

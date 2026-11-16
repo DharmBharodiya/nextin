@@ -199,6 +199,67 @@ test("failed insertion and rolled-back outer transactions restore the queue coun
     assert.equal((await joinQueueTransaction(queueDatabase, slug, ownerId)).entry.entryNumber, 1);
   }));
 
+test("queue counter exhaustion refuses new membership but preserves duplicate retries", async () =>
+  queueFixture(async ({ id, slug }) => {
+    const original = await joinQueueTransaction(queueDatabase, slug, ownerId);
+    await client`update public.drops set next_entry_number = 2147483647 where id = ${id}`;
+    await assert.rejects(joinQueueTransaction(queueDatabase, slug, randomUUID()), { status: 409, code: "queue_limit" });
+    assert.deepEqual(await joinQueueTransaction(queueDatabase, slug, ownerId), { ...original, created: false });
+    const [row] = await client`select next_entry_number, (select count(*)::int from public.queue_entries where drop_id = ${id}) as entries from public.drops where id = ${id}`;
+    assert.equal(row.next_entry_number, 2147483647);
+    assert.equal(row.entries, 1);
+  }));
+
+test("atomic queue joining rejects unsupported isolation without consuming a position", async () =>
+  queueFixture(async ({ id, slug }) => {
+    for (const isolation of ["repeatable read", "serializable"]) {
+      await assert.rejects(client.begin(`isolation level ${isolation}`, tx =>
+        joinQueueTransaction(drizzle(tx, { schema }), slug, ownerId)),
+      error => (error.cause?.code || error.code) === "25001");
+    }
+    const [row] = await client`select next_entry_number from public.drops where id = ${id}`;
+    assert.equal(row.next_entry_number, 1);
+    assert.equal((await joinQueueTransaction(queueDatabase, slug, ownerId)).entry.entryNumber, 1);
+  }));
+
+test("client roles cannot execute the trusted atomic join function with a supplied identity", async () =>
+  isolated(async (tx, drop) => {
+    for (const role of ["authenticated", "anon"]) {
+      await tx.unsafe(`SET LOCAL ROLE ${role}`);
+      await assert.rejects(tx.savepoint(sp => sp`select public.nextin_join_queue(${drop.slug}, ${ownerId}::uuid)`), { code: "42501" });
+      await tx.unsafe("RESET ROLE");
+    }
+  }));
+
+test("a queued join observes organizer pause after the shared drop lock is released", { skip: !process.env.TEST_DATABASE_URL }, async () =>
+  queueFixture(async ({ id, slug }) => {
+    let release; let acquired;
+    const held = new Promise(resolve => { release = resolve; });
+    const locked = new Promise(resolve => { acquired = resolve; });
+    const blocker = client.begin(async tx => {
+      await tx`update public.drops set status = 'paused' where id = ${id}`;
+      acquired();
+      await held;
+    });
+    await Promise.race([locked, blocker.then(() => { throw new Error("Lock barrier failed"); })]);
+    const joining = joinQueueTransaction(queueDatabase, slug, ownerId).then(result => ({ result }), error => ({ status: error.status }));
+    try {
+      const deadline = Date.now() + 5000;
+      let waiting = 0;
+      while (!waiting && Date.now() < deadline) {
+        const [row] = await client`select count(*)::int as waiting from pg_stat_activity
+          where datname = current_database() and wait_event_type = 'Lock' and query like '%nextin_join_queue%'`;
+        waiting = row.waiting;
+        if (!waiting) await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      assert.ok(waiting > 0, "Join must actually contend on the organizer's lock");
+    } finally { release(); await blocker; }
+    assert.equal((await joining).status, 409);
+    const [row] = await client`select next_entry_number from public.drops where id = ${id}`;
+    assert.equal(row.next_entry_number, 1);
+    assert.equal((await client`select id from public.queue_entries where drop_id = ${id}`).length, 0);
+  }));
+
 test("a join behind a rolled-back allocation receives the unconsumed first position", { timeout: 20000 }, async () =>
   queueFixture(async ({ id, slug }) => {
     let release;

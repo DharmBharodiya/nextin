@@ -9,6 +9,19 @@ Admin credentials are restricted to scoped fixture provisioning/cleanup. Private
 artifacts stay in ignored `.benchmarks/`, outside CI browser uploads. There is no
 benchmark-only application route, identity bypass, new service or engine change.
 
+Day 5 continuation replaces the multi-round-trip join transaction with the
+server-only `nextin_join_queue(text, uuid)` function (migration 0009). It keeps the
+same drop lock, duplicate-before-counter ordering, database-time eligibility and
+overflow guard in one PostgreSQL call. It is explicitly VOLATILE so statements
+after a contended lock use fresh READ COMMITTED snapshots; see PostgreSQL's
+[function snapshot rules](https://www.postgresql.org/docs/17/xfunc-volatility.html).
+It is SECURITY INVOKER with a fixed `pg_catalog` search path; PUBLIC, anon and
+authenticated execution are revoked. Only the existing server identity boundary
+supplies the visitor ID. Membership still commits separately from admission and
+snapshot projection, preserving retry recovery if subsequent processing fails.
+Apply migration 0009 before deploying the corresponding server code. This change
+has no measured throughput improvement until a new controlled comparison runs.
+
 Days 2–4 implement authentication, PostgreSQL-backed launches, branded PNGs, verified FIFO queues, expiring admission offers, idempotent claims, scheduled processing and owner statistics. The Day 1 design remains intact; availability copy reflects implemented features. Product scope and admission invariants come from [MASTER_SPEC.md](MASTER_SPEC.md); workflow comes from [AGENTS.md](../AGENTS.md).
 
 ## Stack and structure
