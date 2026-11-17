@@ -34,7 +34,7 @@ Days 2–4 implement authentication, PostgreSQL-backed launches, branded PNGs, v
 
 ## Stack and structure
 
-Next.js 16.4.3 App Router, React 19.3.0, strict TypeScript 5.9.3, Tailwind 4.3.3 with the existing Turbopack loader, and ESLint 9.39.5. Preserve Cache Components and Partial Prefetching. Exact dependencies are in the lockfile. Use a modular monolith; no Redis or extra infrastructure.
+Next.js 16.4.5 App Router, React 19.3.0, strict TypeScript 5.9.3, Tailwind 4.3.3 with the existing Turbopack loader, and ESLint 9.39.5. Preserve Cache Components and Partial Prefetching. Exact dependencies are in the lockfile. Use a modular monolith; no Redis or extra infrastructure. The November queue pilot used its pinned 16.4.3 sources; see the [subsequent security patch](SECURITY_UPDATE_2026_11.md).
 
 ```text
 src/app/
