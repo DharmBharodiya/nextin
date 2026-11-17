@@ -1,8 +1,9 @@
-# Join optimization comparison — proposal, not approved
+# Join optimization comparison — approved 2026-11-17, executed
 
-Prepared 2026-11-16 after resumed read-only preflight. No new benchmark setup or
-load has been authorized/executed. The October approval expired and its scope
-was cleaned; it must not be reused. This is an initial bounded comparison pilot,
+Prepared 2026-11-16; the user explicitly answered "Approve comparison pilot" on
+2026-11-17. The bounded pilot below has executed, with every failed run retained
+and scoped cleanup verified. The October approval expired and its scope
+was cleaned; it was not reused. This is an initial bounded comparison pilot,
 not proof of the 1,000/minute target.
 
 ## Exact target and sources
@@ -90,3 +91,14 @@ Stop the owned server. Development `.env.local`, data and Cron remain excluded.
 After reviewing this pilot, a separate exact approval is required for the 1,001-
 identity/1,000-joins-per-minute comparison. Passing this pilot alone does not
 establish that throughput or finish all Day 5 performance work.
+
+## Outcome
+
+All six slots, 406 timed requests and six canaries were used. Baseline smoke and
+sequential passed; its burst had 100 timeouts. All optimized profiles passed,
+including 100/100 burst joins. Sequential p95 was 665.462 → 272.640 ms (59.03%
+lower in this one-batch pilot). No sustained capacity claim is implied.
+[Full report and source/measurement limits](../docs/QUEUE_COMPARISON.md).
+All 101 test identities and scoped launches were cleaned; read-only verification
+found zero project records, ten migrations and no Cron. Both servers stopped.
+No replacement or larger workload is authorized by this completed pilot.

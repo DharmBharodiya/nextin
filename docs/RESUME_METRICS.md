@@ -1,32 +1,37 @@
-# Verified résumé metrics — 2026-10-29
+# Verified résumé metrics — updated 2026-11-17
 
-Branch: `feat/performance-hardening`, Next.js 16.4.3. Latest validation revision:
-`31b4f48f96d9c8ca53fe82f8a31eb2246f65a4bf`, required
-[CI 40961236542](https://github.com/DharmBharodiya/nextin/actions/runs/40961236542),
+Branch: `feat/performance-hardening`, current Next.js 16.4.5 after the post-pilot
+security patch. Latest validation revision:
+`8f42a706195b394a823a930cbb9a52e7a4e4e05c`, required
+[CI 44171794035](https://github.com/DharmBharodiya/nextin/actions/runs/44171794035),
 independently verified through the authenticated API and latest-attempt `validate`
 job. Lighthouse measured `4bacd2c52b5914b4840fcc03e2d02e30f63e57c0`; API benchmarks
 measured the separately pinned `3e272b1e56110fc28b6440f9025f6ad9c18fc3c5` production
-build. Later changes concern benchmark tooling/tests/documentation, not engine
-optimization. Evidence: [test/Lighthouse JSON](metrics/2026-10-29.json),
-[API JSON](metrics/2026-10-29-api.json), [full API report](API_BENCHMARKS.md).
+build for the October baseline. The November pilot compares it with optimized
+`de0b157066a88a1fb4c64f2580d5b49f41fbde22`. Evidence:
+[historical test/Lighthouse JSON](metrics/2026-10-29.json),
+[October API report](API_BENCHMARKS.md), [controlled comparison](QUEUE_COMPARISON.md),
+[full-precision comparison JSON](metrics/2026-11-17-queue-comparison.json).
 
 ## Correctness results
 
 | Suite | Passed | Failed | Skipped | Execution |
 | --- | ---: | ---: | ---: | --- |
-| Unit tests | 184 | 0 | 0 | 20 files; local and required CI |
-| PostgreSQL integration | 42 | 0 | 0 | Real disposable PostgreSQL 17 in CI |
+| Unit tests | 198 | 0 | 0 | 21 files; local and required CI |
+| PostgreSQL integration | 46 | 0 | 0 | Real disposable PostgreSQL 17 in CI |
 | Browser cases | 24 | 0 | 0 | Local real-provider desktop/mobile Chromium; zero flaky cases |
-| Combined | **250** | **0** | **0** | Each suite counted once |
+| Combined | **268** | **0** | **0** | Each suite counted once |
 
 The browser suite runs 12 journeys in two device configurations. CI independently
 passes 16 browser cases and skips eight that require hosted Supabase credentials;
-all 24 ran locally using the authorized confirmed test account. The 250 total does
+all 24 ran locally using the authorized confirmed test account. The 268 total does
 not add duplicated local/CI executions, and is a test-case count, not code coverage.
 Lint, TypeScript and the production build also passed.
-The original 244-case report preceded six additional benchmark regression cases.
-The final browser rerun passed all 24 in 46.9 seconds after fixing response
-synchronization; an earlier run's one mobile timeout remains documented in Day 5.
+The historical 250-case report preceded atomic-join, recovery and comparison-control
+regressions. The latest live browser run passed all 24 in 50.7 seconds on November 17 after the security patch,
+including a real committed join whose browser response was lost. Earlier failures
+and their corrections remain documented in Day 5. This is a count across the latest
+executed suites, not an assertion that every suite reran during the benchmark pilot.
 
 ### Concurrency evidence
 
@@ -85,13 +90,18 @@ contains every run's scores/metrics and the configuration, without credentials.
 ## Security and load-test boundary
 
 The test pass discovered the framework advisory and patched Next.js/its matching
-ESLint package from 16.4.0 to 16.4.3. Fresh `npm audit --omit=dev` reports **zero
-production dependency findings**. Full `npm audit` still reports **four moderate
-development-tool findings** in Drizzle Kit's esbuild dependency chain. No forced
+ESLint package from 16.4.0 to 16.4.3. The October 29 audit reported **zero production
+findings** and **four moderate development-tool findings**. On November 17, the pinned
+builds' runtime-only audit reports **one moderate Next.js finding**, and the full
+install audit reports 23 findings (11 moderate / 12 high). The separate 16.4.5
+patch afterward resolved the runtime finding: a fresh runtime-only audit returned
+**zero findings**. The full install audit still reports 22 development-tool findings
+(10 moderate / 12 high). See the [post-pilot security update](SECURITY_UPDATE_2026_11.md).
+The benchmark findings remain historical evidence; they are not silently removed. No forced
 breaking downgrade or security bypass was used. See [Day 5](DAY_5.md) for advisory
 links and the patch checkpoint.
 
-The approved isolated API baseline ran against real confirmed sessions and a
+The approved October isolated API baseline ran against real confirmed sessions and a
 separate Supabase database. All six profiles were attempted. The full report
 preserves failed runs and export failures; this was not an entirely passing load
 suite. These are local-app/hosted-test-database measurements, not production SLOs.
@@ -108,21 +118,43 @@ not establish sustained endpoint capacity. Admission throughput divides persiste
 new offers by the entire measured scenario duration, including its 100 publish
 requests. Results from different endpoints must not be combined as one throughput.
 
-**Failed targets:** 1,000 fresh joins/minute stopped after 11.198 seconds with
+**October baseline failures:** 1,000 fresh joins/minute stopped after 11.198 seconds with
 timeouts/dropped iterations. The 100-visitor simultaneous-join burst returned 100
 timeouts. Neither is a supported-capacity résumé claim. After outstanding SQL
 drained, both launches retained unique FIFO entries and respected capacity.
-Join lock contention requires optimization and a newly approved controlled
-comparison; no improvement percentage has been measured.
+Join lock contention led to the optimization and newly approved controlled
+comparison. Those are the October implementation's results; see the November
+comparison below for the measured join optimization.
+
+## Controlled join optimization — November 17
+
+Same hosted test database/schema, fixed app sources, request deadline, pool,
+generator and instrumentation; 101 real identities and 406 timed requests.
+
+| Comparable workload | Baseline → optimized |
+| --- | --- |
+| 100 sequential new joins, one VU | p95 **665.46 → 272.64 ms**: observed **59.03% lower** |
+| Same sequential batch | **1.68 → 4.09 requests/s**, observed **2.44×** |
+| 100 simultaneous visitors, one fresh join each | **0/100 → 100/100 successful HTTP joins**; optimized p95 **4.51 seconds**, zero errors |
+| Inventory | No duplicates, FIFO violations or overselling detected; all accounts/launches cleaned |
+
+This was one pilot batch per profile/version, not a confidence-backed production
+capacity result. The burst baseline was censored by its ten-second timeouts, so
+no percentage burst-latency improvement is claimed. The optimized implementation
+has **not** been measured at 1,000 joins/minute. Full source, resource, failure,
+audit and cleanup details are in [QUEUE_COMPARISON.md](QUEUE_COMPARISON.md).
 
 ## Résumé-ready wording
 
 - Built a transactional PostgreSQL FIFO admission engine with expiring offers and
   idempotent claims; verified zero overselling and duplicate claims in 16-operation
   concurrent retry tests.
-- Validated authentication, authorization, queue ordering and recovery with 250
-  automated test cases: 184 unit, 42 PostgreSQL integration and 24 desktop/mobile
+- Validated authentication, authorization, queue ordering and recovery with 268
+  automated test cases: 198 unit, 46 PostgreSQL integration and 24 desktop/mobile
   browser cases.
+- Reduced sequential queue-join p95 latency by 59% (665 to 273 ms) by consolidating
+  FIFO joining into one PostgreSQL call; completed 100 simultaneous visitor joins
+  with zero errors in a controlled before/after pilot.
 - Benchmarked transactional admission against isolated PostgreSQL, allocating
   1,000 offers in under eight seconds across two runs with zero overselling;
   verified 100 claim requests across 20 virtual users produced one durable claim

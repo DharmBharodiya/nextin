@@ -719,3 +719,65 @@ has been created. The proposed smaller pilot precedes a separately approved
 Local lint, TypeScript, all 198 unit cases and production build passed for the
 comparison controls. The preceding real-provider 24-case browser regression and
 46-case CI PostgreSQL run remain the integration evidence for unchanged app code.
+
+## Approved comparison execution — 2026-11-17
+
+The user explicitly approved the reviewed 101-identity/406-request pilot. Fresh
+preflight verified the same isolated target, empty Auth/drop data, matching nine
+applied migrations and only 0009 pending, verified CA/hostname, confirmed-email
+Auth, READ COMMITTED and no Cron. Exact required CI for both app sources and
+harness `c845f9a13319c9f499f3ba739694735c3d148d6e` was independently reverified
+via API ([harness CI 43945570862](https://github.com/DharmBharodiya/nextin/actions/runs/43945570862)).
+
+Recorded a new private scope/expiry and actual approval without reusing the expired
+October budget. Applied only migration 0009 to the benchmark database; built both
+approved app versions before minting sessions. Provisioned 101 real confirmed SSR
+sessions, preserving the cleanup reserve and provider pacing. No security settings,
+pool size, timeout, app dependency versions or original development data changed.
+
+All six approved runs and six canaries executed. Baseline smoke/sequential passed;
+its burst failed with 100 timeouts and zero successful HTTP joins. The immediate
+snapshot held 35 memberships; a stable post-drain snapshot held 100 unique FIFO
+memberships and one active offer against capacity one, with zero lock waiters.
+The failed result remains unchanged. After verification, stopped only the owned
+baseline process and started the optimized prebuilt revision on the same port.
+
+All optimized profiles passed: 203 new HTTP joins, zero errors or duplicate responses.
+Sequential p95 was **665.46229 → 272.64025 ms (59.03% lower)**; batch RPS was
+**1.678909 → 4.091106 (2.44×)**. Its 100-VU burst completed 100/100 joins in
+4.581463 seconds, p95 4,510.018 ms, versus zero successful baseline responses.
+No percentage burst-latency change is claimed for the censored failed baseline.
+
+[The detailed report](QUEUE_COMPARISON.md) and
+[sanitized full-precision JSON](metrics/2026-11-17-queue-comparison.json) retain
+all outcomes, 43 invariant snapshots, contention and process-resource observations.
+One batch per source/profile, fixed order, cache/provider/network variation and
+shared-host overhead limit inference. This pilot does not establish sustained
+1,000/minute throughput, production SLOs or completion of Day 5.
+
+Scoped cleanup removed all 101 accounts and six launches. Independent read-only
+verification returned zero users/drops/entries/offers/claims, ten migrations and
+no Cron; both owned servers stopped. Exactly 505 SDK fixture Auth HTTP attempts
+were counted within the 1,001 ceiling. Raw sessions/logs remain private/ignored.
+
+Pinned npm installs disclosed 23 full-audit findings (11 moderate, 12 high). The
+separate runtime-only audit returned one moderate Next.js package finding covering
+two cache-disclosure advisories and no high/critical runtime findings. Existing
+versions were retained for the approved controlled comparison. A reviewed security
+update is required before public release; the October zero-runtime-finding result
+is historical. No automatic/forced npm fix or weakened check was used.
+
+During final required validation, the local 16.4.3 build compiled but exited with
+`SecurityFatalError`; it was recorded as failed. The documented upstream fixes and
+registry versions were verified, and only Next.js plus matching ESLint config
+were patched to 16.4.5 on the current branch, after all measurements and cleanup.
+Measured 16.4.3 source revisions, metrics and original findings remain unchanged.
+
+Separate security commit `8f42a706195b394a823a930cbb9a52e7a4e4e05c` was pushed
+and passed exact [CI 44171794035](https://github.com/DharmBharodiya/nextin/actions/runs/44171794035),
+verified by authenticated API and latest-attempt required `validate` job. Local
+lint, TypeScript, 198 unit cases, production build and all 24 real-provider browser
+cases passed (50.7 seconds; zero skips/flaky cases). Fresh runtime audit returned
+zero findings. The full install audit retains 22 development-tool findings
+(10 moderate / 12 high). See [security review](SECURITY_UPDATE_2026_11.md).
+No extra pilot traffic was generated to relabel results on the patched runtime.

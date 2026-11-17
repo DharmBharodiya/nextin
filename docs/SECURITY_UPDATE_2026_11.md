@@ -31,4 +31,8 @@ seconds, with zero skips/flaky cases. Scoped browser fixtures were cleaned.
 Fresh `npm audit --omit=dev` returned zero findings in every severity category.
 The full install audit still reports 22 development-tool findings (10 moderate /
 12 high), requiring separate review; no forced breaking upgrade was applied.
-Required exact-SHA CI is verified separately after the focused patch is pushed.
+Focused commit `8f42a706195b394a823a930cbb9a52e7a4e4e05c` was pushed on
+`feat/performance-hardening`; exact required
+[CI 44171794035](https://github.com/DharmBharodiya/nextin/actions/runs/44171794035)
+passed, independently verified using the authenticated API and latest-attempt
+completed `validate` job. Benchmark report changes were preserved separately.
