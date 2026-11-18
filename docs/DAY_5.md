@@ -1,5 +1,61 @@
 # Day 5 — reliability, performance and hardening
 
+## Current handoff — merge review, 2026-11-18
+
+The implemented performance-hardening scope is ready for reviewed integration
+after the final documentation commit's required CI passes. This does not certify
+public high-traffic deployment or completion of every original Day 5 measurement
+target. Sections below are a chronological record: older DNS blocks, test counts,
+pending work and failed runs describe their checkpoint, not today's final state.
+
+- Reviewed the complete diff against `origin/main`: visitor SSR refresh coverage,
+  bounded launch input, atomic FIFO joining, lost-response recovery, guarded k6
+  tooling, tests, dependency patches and measurement documentation. No new product
+  feature or visual redesign is included. No code blocker remains from this review.
+- Benchmark DNS was restored before the approved November 17 pilot. Five of six
+  runs passed; the baseline burst's 100 timeouts remain failed. The observed
+  sequential p95 reduction was 59.03% on pinned Next.js 16.4.3 revisions. This is
+  one controlled batch per profile/source, not sustained 1,000 joins/minute or
+  a measurement of the subsequently patched 16.4.5 runtime. See
+  [comparison evidence](QUEUE_COMPARISON.md). No new load ran during merge review.
+- Fresh local checks passed: lint, TypeScript, 198 unit cases, production build
+  and 24 live-provider desktop/mobile browser cases (35.3 seconds, no skips or
+  retries). The initial 21/24 browser result and intermediate diagnostic timeouts
+  are recorded in the regression correction section below, with the focused fix.
+- Correction `5e2c72813469daf71ed4972beebe0aec926b5441` was pushed and its exact
+  [CI 44371388334](https://github.com/DharmBharodiya/nextin/actions/runs/44371388334)
+  passed, including the required `validate` job, independently verified through
+  authenticated API and latest-attempt jobs. PostgreSQL integration runs against
+  disposable PostgreSQL 17 in CI; no local PostgreSQL/Docker service is available.
+  CI's eight hosted-provider browser skips are covered by the complete local run.
+- Environment files, `.certs/` and `.benchmarks/` are ignored and untracked; only
+  blank `.env.example` configuration placeholders are tracked. A scan of 498 Git
+  history blobs found no configured key/password/connection values, private-key
+  material or token-shaped credentials. Sanitized reports were additionally
+  checked against private fixture identifiers/cookies and real result artifacts.
+- Fresh production-only dependency audit returned zero findings. The last full
+  audit retained 22 development-tool findings (10 moderate / 12 high); these remain
+  a follow-up rather than a claim of a vulnerability-free dependency tree.
+
+Rollout requires migration `0009_atomic-queue-join.sql` **before** the new server
+revision. It adds the restricted atomic join function without changing existing
+rows/tables or installing Cron. Development and benchmark application are recorded
+below; CI applies all ten sources in its disposable database. Any future hosted
+target must run the reviewed migration/status procedure with verified TLS.
+
+Remaining release work: actual production configuration/deployment, hosted Auth
+delivery and redirects, public abuse protection, a justified timeout/cancellation
+policy, provider resource headroom and dependency-tool review. Sustained-capacity
+or patched-runtime comparisons require new isolated approval; measurements are
+not a prerequisite to merging the passing, bounded implementation.
+
+There was no existing PR at review time. Recommend **Create a merge commit** to
+preserve the incremental history; the user reviews and merges through GitHub.
+Do not merge automatically or start participant management. After the user
+confirms the merge, fetch, update local main without overwriting work, verify it
+equals `origin/main`, confirm a clean tree and exact-main required CI success,
+then prepare the next agreed feature branch.
+
 ## Prerequisites and scope
 
 Day 4 is merged through PR #4. Local `main` was fast-forwarded without rewriting

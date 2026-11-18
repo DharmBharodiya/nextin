@@ -27,8 +27,12 @@ It is SECURITY INVOKER with a fixed `pg_catalog` search path; PUBLIC, anon and
 authenticated execution are revoked. Only the existing server identity boundary
 supplies the visitor ID. Membership still commits separately from admission and
 snapshot projection, preserving retry recovery if subsequent processing fails.
-Apply migration 0009 before deploying the corresponding server code. This change
-has no measured throughput improvement until a new controlled comparison runs.
+Apply migration 0009 before deploying the corresponding server code. The
+[November 17 controlled pilot](QUEUE_COMPARISON.md) measured lower sequential p95
+and a successful 100-visitor burst on pinned 16.4.3 app revisions. Its one-batch
+results do not establish sustained capacity or measurements for the subsequently
+patched 16.4.5 runtime. See the current [merge handoff](DAY_5.md) for validation,
+rollout order and remaining release limits.
 
 Days 2–4 implement authentication, PostgreSQL-backed launches, branded PNGs, verified FIFO queues, expiring admission offers, idempotent claims, scheduled processing and owner statistics. The Day 1 design remains intact; availability copy reflects implemented features. Product scope and admission invariants come from [MASTER_SPEC.md](MASTER_SPEC.md); workflow comes from [AGENTS.md](../AGENTS.md).
 
