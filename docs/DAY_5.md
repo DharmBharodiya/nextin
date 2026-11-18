@@ -781,3 +781,35 @@ cases passed (50.7 seconds; zero skips/flaky cases). Fresh runtime audit returne
 zero findings. The full install audit retains 22 development-tool findings
 (10 moderate / 12 high). See [security review](SECURITY_UPDATE_2026_11.md).
 No extra pilot traffic was generated to relabel results on the patched runtime.
+
+## Merge review regression correction — 2026-11-18
+
+The clean branch review started at `e708900f1e51fc46781d318df139e40fa9c2dd45`.
+Its exact push [CI 44172938339](https://github.com/DharmBharodiya/nextin/actions/runs/44172938339)
+and latest-attempt required `validate` job were independently verified through the
+authenticated API. No PR existed. Remote main was unchanged, with 26 feature
+commits ahead and none behind. No merge or new feature was started.
+
+Fresh local lint, TypeScript, 198 unit tests and the production build passed.
+The initial live browser run returned 21 passed / three failed: organizer edit
+refresh/publication assertions and the initial mobile queue-enabled assertion
+started their five-second UI deadline before dependent network work completed.
+The edit API had returned 200; refreshing the server-rendered page is a separate
+request. Initial queue arrival similarly starts an authenticated status GET.
+
+The correction waits for the actual matching server-component refresh after edit
+and publication, asserts its HTTP 200, and additionally asserts the publish POST
+returned 200. The queue journey waits for the matching initial GET, checks 200
+and an empty saved entry before checking the enabled button. Existing five-second
+UI assertions, application deadlines, identity checks and scoped cleanup remain.
+No sleeps, retries, skipped cases or relaxed assertions were introduced.
+
+An intermediate diagnostic waited for `Response.finished()` on streamed refreshes
+and caused two organizer test timeouts; those failures are retained here. That
+unsuitable end-of-stream wait was removed. The focused desktop organizer journey
+then passed in 14.8 seconds. Final full-suite results follow in the merge summary.
+
+The corrected complete live desktop/mobile browser suite passed all 24 cases in
+35.3 seconds, with zero skips, retries or flaky cases. Fresh lint and TypeScript
+passed after the correction. Test fixtures were removed through their existing
+scoped cleanup. No benchmark traffic was generated during this review.

@@ -103,6 +103,14 @@ test("live organizer creates, edits, publishes, and manages a launch", async ({
     expect(duplicate.status()).toBe(409);
     expect(await duplicate.json()).toHaveProperty("fieldErrors.slug");
     const { drop } = await response.json();
+    // Mutations refresh the server-rendered page after their API response. Wait
+    // for that real refresh before starting the existing UI assertions.
+    const launchRefresh = () => page.waitForResponse(r =>
+      r.request().method() === "GET" &&
+      new URL(r.url()).pathname === `/dashboard/drops/${drop.id}` &&
+      r.request().headers().rsc === "1" &&
+      !r.request().headers()["next-router-prefetch"],
+    );
     stage = "draft privacy";
     expect((await request.get(`/api/drops/${drop.id}`)).status()).toBe(401);
     expect((await request.get(`/api/drops/${drop.id}/share`)).status()).toBe(
@@ -137,14 +145,23 @@ test("live organizer creates, edits, publishes, and manages a launch", async ({
         r.request().method() === "PATCH" &&
         r.url().endsWith(`/api/drops/${drop.id}`),
     );
+    const editRefresh = launchRefresh();
     await page.getByRole("button", { name: "Save changes" }).click();
     expect((await updated).status()).toBe(200);
     stage = "edit refresh";
+    const editedPage = await editRefresh;
+    expect(editedPage.status()).toBe(200);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Nextin E2E editorial launch",
     );
     stage = "publication";
+    const published = page.waitForResponse(r => r.request().method() === "POST" &&
+      r.url().endsWith(`/api/drops/${drop.id}/publish`));
+    const publishRefresh = launchRefresh();
     await page.getByRole("button", { name: "Publish launch" }).click();
+    expect((await published).status()).toBe(200);
+    const publishedPage = await publishRefresh;
+    expect(publishedPage.status()).toBe(200);
     await expect(
       page.getByRole("link", { name: "View public page" }),
     ).toBeVisible();

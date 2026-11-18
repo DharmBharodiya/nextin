@@ -36,8 +36,13 @@ test("verified visitor joins once, keeps their place, and reconnects securely", 
     expect(new URL(page.url()).searchParams.get("next")).toBe(`/d/${slug}/status`);
     await page.getByLabel("Email address").fill(process.env.E2E_TEST_EMAIL!);
     await page.getByLabel("Password").fill(process.env.E2E_TEST_PASSWORD!);
+    const initialStatus = page.waitForResponse(response =>
+      response.url().endsWith(`/api/queue/${slug}`) && response.request().method() === "GET");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/d/${slug}/status$`), { timeout: 30000 });
+    const initialResponse = await initialStatus;
+    expect(initialResponse.status()).toBe(200);
+    expect((await initialResponse.json()).queue.entry).toBeNull();
     await expect(page.getByRole("button", { name: "Join the queue" })).toBeEnabled();
     stage = "committed join with a lost browser response";
     let joinRequests = 0;
