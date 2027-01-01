@@ -10,6 +10,7 @@ export const config = {
     "/dashboard/:path*",
     "/login",
     "/signup",
+    "/forgot-password",
     "/auth/:path*",
     "/api/drops/:path*",
     "/d/:slug/status",

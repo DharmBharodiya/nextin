@@ -94,6 +94,11 @@ export function AuthForm({
               </p>
             )}
           </div>
+          {!signup && (
+            <p className="auth-switch">
+              <Link href="/forgot-password">Forgot password?</Link>
+            </p>
+          )}
           {state.error && (
             <p className="form-message" role="alert">
               {state.error}

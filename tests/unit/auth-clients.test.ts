@@ -109,7 +109,7 @@ it("preserves refreshed request cookies, response cookies, and cache headers", a
 });
 
 it.each([
-  "/dashboard", "/login", "/signup", "/auth/callback?code=fixture",
+  "/dashboard", "/login", "/signup", "/forgot-password", "/auth/callback?code=fixture",
   "/api/drops", "/api/drops/fixture/publish",
   "/d/test-launch/status", "/d/test-launch/status?return=fixture",
   "/api/queue/test-launch", "/api/offers/fixture", "/api/offers/fixture/claim",
