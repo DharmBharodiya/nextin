@@ -36,3 +36,23 @@ Focused commit `8f42a706195b394a823a930cbb9a52e7a4e4e05c` was pushed on
 [CI 44171794035](https://github.com/DharmBharodiya/nextin/actions/runs/44171794035)
 passed, independently verified using the authenticated API and latest-attempt
 completed `validate` job. Benchmark report changes were preserved separately.
+
+## Follow-up — 2027-01-01
+
+Updated `next` and `eslint-config-next` from 16.4.5 to 16.5.3. Version 16.5.2 fixed
+eight advisories (five high, three moderate) that cover 16.4.5; see the
+[16.5.2 release notes](https://github.com/vercel/next.js/releases/tag/v16.5.2).
+`npm audit` did not report them. The upgrade needed no code changes.
+
+`npm audit fix`, without `--force`, then took the full audit from 18 findings to
+six, and production findings are zero. The six are in two development-only chains:
+
+- `drizzle-kit` → `@esbuild-kit/esm-loader` → `@esbuild-kit/core-utils` → `esbuild`
+  (four, moderate)
+- `jsdom` → `parse5` (two, high)
+
+npm offers only breaking changes for both, so they were left alone.
+
+Lint, TypeScript, all 198 unit tests and a clean install and production build
+passed. PostgreSQL integration, browser and load tests were not run on 16.5.3 at
+this point.

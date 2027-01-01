@@ -30,15 +30,15 @@ snapshot projection, preserving retry recovery if subsequent processing fails.
 Apply migration 0009 before deploying the corresponding server code. The
 [November 17 controlled pilot](QUEUE_COMPARISON.md) measured lower sequential p95
 and a successful 100-visitor burst on pinned 16.4.3 app revisions. Its one-batch
-results do not establish sustained capacity or measurements for the subsequently
-patched 16.4.5 runtime. See the current [merge handoff](DAY_5.md) for validation,
+results do not establish sustained capacity or measurements for later Next.js
+versions, including the current 16.5.3. See the current [merge handoff](DAY_5.md) for validation,
 rollout order and remaining release limits.
 
 Days 2–4 implement authentication, PostgreSQL-backed launches, branded PNGs, verified FIFO queues, expiring admission offers, idempotent claims, scheduled processing and owner statistics. The Day 1 design remains intact; availability copy reflects implemented features. Product scope and admission invariants come from [MASTER_SPEC.md](MASTER_SPEC.md); workflow comes from [AGENTS.md](../AGENTS.md).
 
 ## Stack and structure
 
-Next.js 16.4.5 App Router, React 19.3.0, strict TypeScript 5.9.3, Tailwind 4.3.3 with the existing Turbopack loader, and ESLint 9.39.5. Preserve Cache Components and Partial Prefetching. Exact dependencies are in the lockfile. Use a modular monolith; no Redis or extra infrastructure. The November queue pilot used its pinned 16.4.3 sources; see the [subsequent security patch](SECURITY_UPDATE_2026_11.md).
+Next.js 16.5.3 App Router, React 19.3.0, strict TypeScript 5.9.3, Tailwind 4.3.3 with the existing Turbopack loader, and ESLint 9.39.5. Preserve Cache Components and Partial Prefetching. Exact dependencies are in the lockfile. Use a modular monolith; no Redis or extra infrastructure. The November queue pilot used its pinned 16.4.3 sources; see the [later security updates](SECURITY_UPDATE_2026_11.md).
 
 ```text
 src/app/

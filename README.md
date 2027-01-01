@@ -32,7 +32,7 @@ flowchart TD
     C["pg_cron, every minute"] -->|expire and offer| P
 ```
 
-The stack is Next.js 16 (App Router), React 19, TypeScript, Supabase Auth, PostgreSQL 17 and Drizzle migrations. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the details.
+The stack is Next.js 16.5.3 (App Router), React 19.3, TypeScript, Supabase Auth, PostgreSQL 17 and Drizzle migrations. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the details.
 
 ## How overselling is prevented
 
@@ -94,7 +94,7 @@ The integration tests run real competing transactions: 16 duplicate joins, 16 ad
 
 ## Load results
 
-These are small runs on one Windows laptop, with the app and k6 sharing the machine and a hosted Supabase database. They used Next.js 16.4.3 and have not been repeated on the current version. Most ran once or twice, so treat them as early evidence, not as limits the system can sustain.
+These are small runs on one Windows laptop, with the app and k6 sharing the machine and a hosted Supabase database. They used Next.js 16.4.3 and have not been repeated on 16.5.3. Most ran once or twice, so treat them as early evidence, not as limits the system can sustain.
 
 | Test | Result | What it doesn't show |
 | --- | --- | --- |

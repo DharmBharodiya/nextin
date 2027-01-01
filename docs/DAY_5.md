@@ -7,8 +7,9 @@
 - Test totals at that commit: 198 unit tests in 21 files, 46 PostgreSQL integration
   tests and 24 browser cases. CI skips eight browser cases that need hosted
   credentials; the last complete local browser run was on 2026-11-18.
-- The dependency audit results below are out of date. Next.js 16.5.2 (2026-12-15)
-  fixed eight more advisories that cover 16.4.5; this branch has not been upgraded.
+- Next.js is now 16.5.3, which includes the eight security fixes released in 16.5.2.
+  The dependency audit results below are out of date; see the
+  [January follow-up](SECURITY_UPDATE_2026_11.md#follow-up--2027-01-01).
 - The 1,000 joins/minute target failed on 2026-10-29 and has not been retried since
   joining was rewritten. Statement and lock timeouts are still not configured.
 
