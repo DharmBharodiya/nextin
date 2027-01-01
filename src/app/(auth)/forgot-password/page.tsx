@@ -44,8 +44,8 @@ export default function ForgotPasswordPage({ searchParams }: Props) {
   return (
     <Suspense
       fallback={
-        <main id="main-content" className="container placeholder" role="status">
-          Loading password reset…
+        <main id="main-content" className="container placeholder">
+          <p role="status">Loading password reset…</p>
         </main>
       }
     >

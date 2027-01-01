@@ -61,6 +61,18 @@ export async function AuthPage({
             You’re signed out.
           </p>
         )}
+        {params.message === "password-updated" && (
+          <p className="form-message" role="status">
+            Your password was changed and you’ve been signed out everywhere. Sign
+            in with your new password.
+          </p>
+        )}
+        {params.message === "password-updated-only" && (
+          <p className="form-message" role="alert">
+            Your password was changed, but we couldn’t confirm that your other
+            devices were signed out. Reset your password again to retry.
+          </p>
+        )}
         <AuthForm
           mode={mode}
           returnTo={returnTo}
