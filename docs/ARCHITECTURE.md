@@ -173,6 +173,8 @@ Lint, types, Vitest/RTL, real PostgreSQL integration, production build, and Play
 
 Browser coverage includes protected access, confirmed-account session/logout, create/edit/publish/pause/resume/end, duplicate slugs, draft concealment, copied links, previews/downloads, crawler metadata, accessibility, and desktop/mobile/320px layouts. Playwright owns production port 3100 with matching canonical origin. Credential-bearing traces/videos are disabled and organizer screenshot emails masked. Test launches are removed only by their scoped identity/slug.
 
+Current totals at `0a3d22b` (2026-11-18): 198 unit tests in 21 files, 46 PostgreSQL integration tests and 24 browser cases (12 journeys on desktop and mobile Chromium), 268 in all. CI runs the unit and integration suites in full and 16 of the browser cases; the other eight need hosted credentials and run locally. Counts in the day-by-day sections below describe those checkpoints.
+
 CI uses disposable PostgreSQL 17 and a minimal Auth-schema fixture, applies real migrations, and checks hashes, constraints/RLS, and public-page/PNG rendering without hosted secrets. Live organizer tests skip without explicit credentials; fixtures do not claim provider authentication coverage. A real confirmation-email click still needs mailbox participation. Chromium tests are not full cross-browser certification or a performance benchmark.
 
 ## Transactional queue, introduced on Day 3
@@ -283,10 +285,10 @@ check deadlines immediately. No instantaneous delivery or throughput is promised
 
 Validation covers real concurrent allocation, duplicate claims, expiry/claim and
 close/claim races, positive capacity reduction, rollback/recovery, authorization,
-RLS, metrics and unsupported isolation. The local run passed 115 unit tests, 36
-hosted PostgreSQL cases and 24 desktop/mobile browsers; three additional multi-visitor
-SQL cases run in disposable CI. See [Day 4 evidence and limitations](DAY_4.md).
+RLS, metrics and unsupported isolation. At the Day 4 checkpoint the local run passed
+115 unit tests, 36 hosted PostgreSQL cases and 24 desktop/mobile browser cases, with
+three additional multi-visitor SQL cases in disposable CI. See [Day 4 evidence and limitations](DAY_4.md).
 
 ## Hosting
 
-Local Auth, session-pooler TLS, and migrations are verified. Hosting requires actual Vercel values, HTTPS `APP_URL`, PEM CA, and matching Supabase Site URL/callback allowlist. Verify SMTP/delivery limits before public signup. No production hostname or credentials are invented; Day 2 does not claim a deployed seven-day release. Keep secrets out of Git and merge only reviewed, passing feature branches.
+Local Auth, session-pooler TLS, and migrations are verified. Hosting requires actual Vercel values, HTTPS `APP_URL`, PEM CA, and matching Supabase Site URL/callback allowlist. Verify SMTP/delivery limits before public signup. No production hostname or credentials are invented, and no deployed release is claimed. Keep secrets out of Git and merge only reviewed, passing feature branches.

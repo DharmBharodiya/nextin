@@ -1,6 +1,18 @@
 # Day 5 — reliability, performance and hardening
 
-## Current handoff — merge review, 2026-11-18
+## Status update — 2027-01-01
+
+- The branch is still unmerged. Required CI passed on its last reviewed commit,
+  `0a3d22be0de2c4a8547f391936ea45a29dde3c77`.
+- Test totals at that commit: 198 unit tests in 21 files, 46 PostgreSQL integration
+  tests and 24 browser cases. CI skips eight browser cases that need hosted
+  credentials; the last complete local browser run was on 2026-11-18.
+- The dependency audit results below are out of date. Next.js 16.5.2 (2026-12-15)
+  fixed eight more advisories that cover 16.4.5; this branch has not been upgraded.
+- The 1,000 joins/minute target failed on 2026-10-29 and has not been retried since
+  joining was rewritten. Statement and lock timeouts are still not configured.
+
+## Merge review handoff — 2026-11-18
 
 The implemented performance-hardening scope is ready for reviewed integration
 after the final documentation commit's required CI passes. This does not certify
@@ -74,7 +86,8 @@ Read AGENTS, MASTER_SPEC, ARCHITECTURE, DESIGN_SYSTEM and the Day 4 handoff befo
 reviewing the queue, admission/claim functions, migrations, authorization, owner
 mutations, waiting room and existing test coverage. Preserve those invariants and
 the approved UI. No API load has been generated. The isolated baseline was later
-approved on 2026-10-29; its fresh preflight is blocked by DNS as recorded below.
+approved on 2026-10-29. A DNS failure blocked its preflight at first; the baseline
+ran later that day, as recorded below.
 
 ## Incremental checkpoints
 
@@ -130,7 +143,7 @@ Previously applied migrations must not be edited.
   not itself establish SQL cancellation. Investigate actual transaction timings and
   recovery before choosing production timeout values.
 
-## Proposed benchmark environment — awaiting approval
+## Proposed benchmark environment (approved 2026-10-29)
 
 Preferred topology: a new, benchmark-only Supabase project, separate from the
 project in ignored `.env.local`, and a separate production-mode Next.js instance
@@ -201,7 +214,10 @@ Product checks retain server-authoritative countdown/expiry, failed-response ret
 offline/reconnection, session-expiry privacy, keyboard/a11y and desktop/mobile/320px
 coverage using the existing approved design. No redesign is planned.
 
-## Results and current boundary
+## Results at the audit checkpoint
+
+This table predates the measurements. See [the October baseline](API_BENCHMARKS.md)
+and [the November comparison](QUEUE_COMPARISON.md) for what was run afterwards.
 
 | Work | Status |
 | --- | --- |
@@ -209,11 +225,11 @@ coverage using the existing approved design. No redesign is planned.
 | Source and coverage audit | Completed; findings above are not performance measurements. |
 | Day 5 local baseline | Lint, TypeScript, 115 unit tests and production build passed; no hosted database fixtures or benchmarks executed. |
 | Audit/proposal checkpoint CI | `d4556042c3a19949c8c23fde99d71ee2788c6241`, [38776516480](https://github.com/DharmBharodiya/nextin/actions/runs/38776516480): required validate passed, independently verified via authenticated API. |
-| Benchmark target and load authorization | Isolated baseline approved on 2026-10-29; fresh preflight is blocked by ENOTFOUND. |
-| API/k6 workloads / actual measurements | Not run; no API throughput/tail-latency numbers. Six homepage lab audits are recorded in RESUME_METRICS.md. |
-| Optimizations / before-after comparison | None; awaiting measured bottlenecks. |
+| Benchmark target and load authorization | Isolated baseline approved on 2026-10-29; preflight was blocked by ENOTFOUND at this checkpoint. |
+| API/k6 workloads / actual measurements | Not run at this checkpoint; no API throughput/tail-latency numbers. Six homepage lab audits are recorded in RESUME_METRICS.md. |
+| Optimizations / before-after comparison | None at this checkpoint. |
 
-Day 5 is in progress. Production hosting, provider delivery limits, public rate
+Production hosting, provider delivery limits, public rate
 limiting/abuse protection, timeout policy and measurable resource headroom remain
 deployment risks to assess; this document does not claim deployment readiness.
 
@@ -269,7 +285,7 @@ The user confirmed the isolated project's configuration is ready. Initial read-o
 preflight passed CA validation, Auth connectivity and mandatory email confirmation,
 then PostgreSQL rejected authentication (`28P01`). No database metadata, migration,
 fixture or load operation succeeded. Requested a corrected benchmark-only session
-pooler URL; connectivity remains unverified. Local lint, types and all 13 focused
+pooler URL; connectivity was unverified at that point. Local lint, types and all 13 focused
 configuration tests passed.
 
 The corrected connection passed read-only preflight: PostgreSQL 17.11, READ
@@ -294,7 +310,8 @@ The concrete sustained proposal is now one minute, 1,000 distinct visitors on on
 drop, 50 preallocated/max 100 VUs. The initial two-minute proposal would require
 2,000 paced password sign-ins and risk early session expiry. This smaller bounded
 baseline keeps the requested arrival rate without relaxing provider security;
-repetitions use fresh drops with identical controls. Approval remains pending.
+repetitions use fresh drops with identical controls. Approval was pending at this
+checkpoint.
 
 Local lint, TypeScript and 24 focused benchmark tests passed. Official k6 v2.3.0
 Windows binary was SHA-256 verified and all seven profiles passed traffic-free
@@ -325,8 +342,8 @@ participant identifiers, stats resets or provider changes. Such samples are evid
 at sampled instants, not a continuous proof or hosted CPU measurement.
 
 Local lint, TypeScript, syntax checks and all 26 focused benchmark unit cases
-passed. The three new real-PostgreSQL fixture cases await the required CI run;
-they have not been run against the hosted target.
+passed. The three new real-PostgreSQL fixture cases were left to the required CI run
+(passed, below); they were not run against the hosted target.
 
 Fixture/observation commit `12c40ef4be93e35c0574d6fa5e2c3105e8a8cd4b` passed
 [38848547572](https://github.com/DharmBharodiya/nextin/actions/runs/38848547572),
@@ -367,7 +384,7 @@ No benchmark app has been started, no setup record created and no load generated
 
 Local lint, TypeScript, syntax checks and 15 focused control/workload tests passed.
 The missing-approval build invocation failed as expected before checkout, install
-or network. Building/serving the isolated app remains pending explicit approval.
+or network. Building/serving the isolated app needed explicit approval first.
 
 App-isolation commit `dd7624776d4985023da434ced0928a8a81129cef` passed
 [38849817854](https://github.com/DharmBharodiya/nextin/actions/runs/38849817854),
@@ -387,18 +404,19 @@ Success requires exact fresh membership/offer/claim results, actual latency/erro
 metrics, no dropped sustained iterations, and 100 identical claim-proof digests with
 one durable claim. Missing measurements cannot become invented zeros. Failure,
 deadline or invariant errors stop load and retain evidence without automatic retries
-or deletion. No runner workload has executed; real measurements remain pending.
+or deletion. No runner workload had executed at this checkpoint.
 
 Local lint, TypeScript, all 177 unit tests (20 files), runner syntax, the expected
 missing-approval rejection and the production build passed. No benchmark target
-migration, fixture, app startup or load has run. Hosted setup/runner paths still
-need approved end-to-end execution; offline tests do not establish performance.
+migration, fixture, app startup or load had run at this checkpoint. Offline tests
+do not establish performance.
 
 ## Pushed checkpoint history
 
 All rows use `feat/performance-hardening`. Each SHA was pushed and its exact push
 run/latest required validate job independently verified through authenticated API
-before the next subfeature. No Day 5 required CI failures have occurred so far.
+before the next subfeature. No required CI run had failed up to this checkpoint;
+a later failure, on `71e1476`, is recorded in the November 16 section.
 
 | Checkpoint | Full commit SHA | Required CI |
 | --- | --- | --- |
@@ -413,8 +431,7 @@ before the next subfeature. No Day 5 required CI failures have occurred so far.
 | Guarded measurement runner | `52df57988dfa447ab0511193cc272833c2440226` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38850760951) |
 | Fresh repetition cleanup / live regressions | `44816f2ec1d0ec294f1875390c112ea5c9f237b6` | [Passed](https://github.com/DharmBharodiya/nextin/actions/runs/38851457531) |
 
-The final per-profile budget checkpoint is verified separately after push and its
-SHA/run URL reported in delivery. This feature branch has not been merged into main.
+Later checkpoints are recorded in the sections that follow. This feature branch has not been merged into main.
 
 ## Product and integration verification
 
@@ -439,9 +456,9 @@ run budgets. It refuses active workloads; full cleanup additionally verifies Aut
 scope. No global vacuum, table reset or counter reset is performed. Provider cache,
 autovacuum and shared Windows resource variation remain measurement limitations.
 
-No Day 5 migrations were added. Existing nine migrations remain pending only in
-the new benchmark project. Actual baseline, optimization comparisons and deployment
-headroom are not measured yet. Approve the exact proposal before those operations;
+At this checkpoint no Day 5 migrations had been added (0009 came on November 16),
+the existing nine were pending only in the new benchmark project, and nothing had
+been measured. Approve the exact proposal before those operations;
 the original development environment is excluded from benchmark traffic.
 
 | Validation | Actual result |
@@ -452,8 +469,8 @@ the original development environment is excluded from benchmark traffic.
 | Live desktop/mobile Playwright | 24 passed in the final rerun; initial 14/10 failure retained above. |
 | Accessibility and responsive review | Existing axe, keyboard/reduced-motion and 320px checks passed; screenshots reviewed. |
 | k6 offline inspection | Seven bounded profiles parsed with checksum-verified v2.3.0; no traffic. |
-| Benchmark project | Initial read-only preflight verified TLS/hostname, empty separate project, nine pending migrations and disabled Cron; current fresh preflight fails DNS. |
-| Actual API load / optimization comparison | Approved but blocked by DNS. No API performance or before/after improvement claimed. |
+| Benchmark project | Initial read-only preflight verified TLS/hostname, empty separate project, nine pending migrations and disabled Cron; a later preflight failed DNS. |
+| Actual API load / optimization comparison | Approved but blocked by DNS at this checkpoint; both ran later. |
 
 ## Per-profile budget review
 
@@ -511,9 +528,9 @@ are separate from API load and do not establish production capacity or field dat
 The owned audit server was stopped afterward. Raw reports stay private/ignored.
 
 The isolated baseline is explicitly approved and its private bounded approval
-record exists, but fresh preflight still fails ENOTFOUND. No benchmark migrations,
-Auth fixtures or timed API traffic have run. Throughput, API tail latency and
-optimization comparisons remain pending the benchmark endpoint's restoration.
+record exists, but at this checkpoint preflight still failed with ENOTFOUND, so no
+benchmark migrations, Auth fixtures or timed API traffic had run. The next section
+records the baseline that followed.
 
 ## Isolated baseline execution
 
@@ -661,7 +678,7 @@ exact SHA/branch/push event, latest run attempt and required completed `validate
 job. No merge was performed. The measured app stayed pinned independently of
 tooling commits. Final results documentation receives its own pushed CI checkpoint.
 
-Remaining Day 5 work: optimize network round trips while holding the per-drop join
+Remaining work as of 2026-10-29: optimize network round trips while holding the per-drop join
 lock without weakening correctness; obtain a newly bounded comparison approval;
 measure the same failed workload before/after; repeat affected browser/load flows.
 The present results do not establish public high-traffic readiness or complete
@@ -743,8 +760,8 @@ No load test or throughput claim is included in this browser regression.
 Read-only benchmark preflight on November 16 failed Auth DNS resolution
 (`ENOTFOUND`). The user was asked to restore/verify the isolated project and its
 ignored benchmark configuration; development configuration remains separate.
-Implementation and ordinary tests continue, but new setup/load awaits restored
-connectivity, isolation verification and renewed explicit budget approval.
+New setup and load waited for restored connectivity, isolation verification and
+renewed explicit budget approval, all recorded below.
 
 Recovery checkpoint `de0b157066a88a1fb4c64f2580d5b49f41fbde22` passed exact
 [CI 43943359692](https://github.com/DharmBharodiya/nextin/actions/runs/43943359692),
@@ -768,9 +785,9 @@ baseline `3e272b1e56110fc28b6440f9025f6ad9c18fc3c5` with the CI-passing optimize
 `de0b157066a88a1fb4c64f2580d5b49f41fbde22`. It requests at most 101 real identities,
 1,001 Auth HTTP attempts, six scoped launches, 406 timed requests and six canaries.
 Both use the same ten-migration database; only migration 0009 is pending there.
-No new approved private record, benchmark migration, fixture/account setup or load
-has been created. The proposed smaller pilot precedes a separately approved
-1,000-joins/minute comparison; there is still no new measured performance result.
+When it was written, no approval record, benchmark migration, account setup or load
+existed. The pilot ran on November 17 (next section). The separately approved
+1,000-joins/minute comparison it was meant to precede has not been run.
 
 Local lint, TypeScript, all 198 unit cases and production build passed for the
 comparison controls. The preceding real-provider 24-case browser regression and
