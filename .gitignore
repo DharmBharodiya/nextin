@@ -45,3 +45,23 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local audit notes
+/NEXTIN_STATUS.md
+
+# keys and certificates
+*.key
+*.crt
+
+# terraform (commit .terraform.lock.hcl)
+.terraform/
+*.tfstate*
+*.tfvars
+!.terraform.lock.hcl
+
+# database dumps (drizzle/*.sql migrations stay tracked)
+*.dump
+*.backup
+*.sql.gz
+*dump*.sql
+*backup*.sql
