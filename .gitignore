@@ -46,8 +46,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# local audit notes
+# local notes
 /NEXTIN_STATUS.md
+/docs/RESUME_METRICS.md
 
 # keys and certificates
 *.key

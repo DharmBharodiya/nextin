@@ -226,7 +226,7 @@ and [the November comparison](QUEUE_COMPARISON.md) for what was run afterwards.
 | Day 5 local baseline | Lint, TypeScript, 115 unit tests and production build passed; no hosted database fixtures or benchmarks executed. |
 | Audit/proposal checkpoint CI | `d4556042c3a19949c8c23fde99d71ee2788c6241`, [38776516480](https://github.com/DharmBharodiya/nextin/actions/runs/38776516480): required validate passed, independently verified via authenticated API. |
 | Benchmark target and load authorization | Isolated baseline approved on 2026-10-29; preflight was blocked by ENOTFOUND at this checkpoint. |
-| API/k6 workloads / actual measurements | Not run at this checkpoint; no API throughput/tail-latency numbers. Six homepage lab audits are recorded in RESUME_METRICS.md. |
+| API/k6 workloads / actual measurements | Not run at this checkpoint; no API throughput/tail-latency numbers. Six homepage lab audits are recorded in [the October metrics](metrics/2026-10-29.json). |
 | Optimizations / before-after comparison | None at this checkpoint. |
 
 Production hosting, provider delivery limits, public rate
@@ -519,7 +519,7 @@ independently verified through API and latest-attempt job logs. Logs confirm all
 178 unit and 42 real PostgreSQL cases passed; CI browser results were 16 passed /
 8 provider-dependent skipped, while the complete local browser suite passed 24.
 
-The resumed run produced [verified résumé evidence](RESUME_METRICS.md) and
+The resumed run produced
 [sanitized measurements](metrics/2026-10-29.json): 244 combined passing test cases
 counting each suite once, plus six actual sequential Lighthouse lab audits. Median
 homepage Performance was 94 mobile and 100 desktop; Accessibility, Best Practices
