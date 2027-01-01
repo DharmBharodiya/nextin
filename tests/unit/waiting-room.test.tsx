@@ -77,6 +77,57 @@ const offered: QueueSnapshot = { ...joined, entry: { ...joined.entry!, status: "
   admission: { serverNow: "2026-10-14T12:00:00.000Z", soldOut: false, offer: { id: offerId, status: "active", expiresAt: "2026-10-14T12:05:00.000Z" }, claim: null } };
 const confirmed: QueueSnapshot = { ...offered, canJoin: false, entry: { ...offered.entry!, status: "confirmed" },
   admission: { ...offered.admission!, soldOut: true, offer: { ...offered.admission!.offer!, status: "claimed" }, claim } };
+it.each([new Error("Response lost"), new DOMException("Request aborted", "AbortError")])(
+  "recovers a committed join after a lost/aborted response through one read without another POST", async failure => {
+    render(<WaitingRoom initial={initial} />);
+    await waitFor(() => expect(fetchQueue).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Join the queue" })).toBeEnabled());
+    fetchQueue.mockRejectedValueOnce(failure).mockResolvedValue(response(joined));
+    fireEvent.click(screen.getByRole("button", { name: "Join the queue" }));
+    await waitFor(() => expect(screen.getByTestId("queue-number")).toHaveTextContent("#42"));
+    expect(fetchQueue.mock.calls.map(call => call[1].method)).toEqual(["GET", "POST", "GET"]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+it("recovers a saved membership when joining returns a server error after committing", async () => {
+  render(<WaitingRoom initial={initial} />);
+  await waitFor(() => expect(fetchQueue).toHaveBeenCalledOnce());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Join the queue" })).toBeEnabled());
+  fetchQueue.mockResolvedValueOnce({ ok: false, status: 503 }).mockResolvedValue(response(joined));
+  fireEvent.click(screen.getByRole("button", { name: "Join the queue" }));
+  await waitFor(() => expect(screen.getByTestId("queue-number")).toHaveTextContent("#42"));
+  expect(fetchQueue.mock.calls.map(call => call[1].method)).toEqual(["GET", "POST", "GET"]);
+});
+it("recovers the durable confirmation after a claim response is lost", async () => {
+  fetchQueue.mockResolvedValue(response(offered));
+  render(<WaitingRoom initial={offered} />);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Claim invitation" })).toBeEnabled());
+  fetchQueue.mockRejectedValueOnce(new Error("Response lost")).mockResolvedValue(response(confirmed));
+  fireEvent.click(screen.getByRole("button", { name: "Claim invitation" }));
+  await waitFor(() => expect(screen.getByTestId("claim-reference")).toHaveTextContent(claim.referenceCode));
+  expect(fetchQueue.mock.calls.map(call => call[1].method)).toEqual(["GET", "POST", "GET"]);
+});
+it("stops automatic recovery after a failed read and never invents a confirmation", async () => {
+  fetchQueue.mockResolvedValue(response(offered));
+  render(<WaitingRoom initial={offered} />);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Claim invitation" })).toBeEnabled());
+  fetchQueue.mockRejectedValue(new Error("Network unavailable"));
+  fireEvent.click(screen.getByRole("button", { name: "Claim invitation" }));
+  await waitFor(() => expect(fetchQueue).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("last saved place"));
+  expect(screen.queryByTestId("claim-reference")).toBeNull();
+  expect(screen.getByTestId("queue-number")).toHaveTextContent("#42");
+  expect(fetchQueue.mock.calls.map(call => call[1].method)).toEqual(["GET", "POST", "GET"]);
+});
+it("hides private state if recovery discovers that the verified session expired", async () => {
+  fetchQueue.mockResolvedValue(response(offered));
+  render(<WaitingRoom initial={offered} />);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Claim invitation" })).toBeEnabled());
+  fetchQueue.mockRejectedValueOnce(new Error("Response lost")).mockResolvedValue(response(initial, 401));
+  fireEvent.click(screen.getByRole("button", { name: "Claim invitation" }));
+  await waitFor(() => expect(screen.getByRole("link", { name: "Sign in again" })).toBeVisible());
+  expect(screen.queryByTestId("queue-number")).toBeNull();
+  expect(screen.queryByTestId("claim-reference")).toBeNull();
+});
 it("claims the recipient's current offer with an empty body and saves the real reference", async () => {
   fetchQueue.mockResolvedValue(response(offered));
   render(<WaitingRoom initial={offered} />);

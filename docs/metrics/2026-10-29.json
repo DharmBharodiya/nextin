@@ -1,0 +1,366 @@
+{
+  "measuredOn": "2026-10-29",
+  "applicationCommit": "4bacd2c52b5914b4840fcc03e2d02e30f63e57c0",
+  "branch": "feat/performance-hardening",
+  "ciRun": "https://github.com/DharmBharodiya/nextin/actions/runs/40922075150",
+  "tools": {
+    "node": "v22.13.1",
+    "next": "16.4.3",
+    "vitest": "5.0.3",
+    "playwright": "1.64.0",
+    "lighthouse": "12.8.2",
+    "chrome": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+  },
+  "correctness": {
+    "unit": {
+      "passed": 178,
+      "failed": 0,
+      "skipped": 0,
+      "files": 20,
+      "execution": "local and required CI"
+    },
+    "postgresql": {
+      "passed": 42,
+      "failed": 0,
+      "skipped": 0,
+      "execution": "disposable PostgreSQL 17 in required CI"
+    },
+    "browser": {
+      "passed": 24,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "projects": [
+        "desktop-chromium",
+        "mobile-chromium"
+      ],
+      "execution": "local real-provider run; CI separately has 16 passed / 8 provider-dependent skipped"
+    },
+    "combinedPassingCases": 244,
+    "concurrency": {
+      "competingOperationsPerRetryTest": 16,
+      "maximumDatabaseConnections": 5,
+      "duplicateJoinEntries": 0,
+      "duplicateClaims": 0,
+      "capacityViolations": 0,
+      "scope": "passing duplicate-join, final-slot admission and identical-claim PostgreSQL regression cases"
+    }
+  },
+  "homepageLab": {
+    "url": "http://localhost:3300/",
+    "mode": "Next.js production build; sequential local lab navigation audits, not production field traffic",
+    "runsPerDevice": 3,
+    "host": {
+      "osRelease": "10.0.26300",
+      "cpu": "AMD Ryzen 7 5800H with Radeon Graphics",
+      "logicalCPUs": 16,
+      "memoryBytes": 16476778496
+    },
+    "summaries": [
+      {
+        "device": "mobile",
+        "runs": 3,
+        "scores": {
+          "performance": {
+            "median": 94,
+            "min": 93,
+            "max": 94
+          },
+          "accessibility": {
+            "median": 100,
+            "min": 100,
+            "max": 100
+          },
+          "best-practices": {
+            "median": 100,
+            "min": 100,
+            "max": 100
+          },
+          "seo": {
+            "median": 100,
+            "min": 100,
+            "max": 100
+          }
+        },
+        "metrics": {
+          "fcpMs": {
+            "median": 766.6121,
+            "min": 765.1248,
+            "max": 784.8688999999999
+          },
+          "lcpMs": {
+            "median": 2662.3033499999997,
+            "min": 2586.9181499999995,
+            "max": 2675.6872000000003
+          },
+          "tbtMs": {
+            "median": 201,
+            "min": 174,
+            "max": 203
+          },
+          "cls": {
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "speedIndexMs": {
+            "median": 766.6121,
+            "min": 765.1248,
+            "max": 784.8688999999999
+          }
+        }
+      },
+      {
+        "device": "desktop",
+        "runs": 3,
+        "scores": {
+          "performance": {
+            "median": 100,
+            "min": 100,
+            "max": 100
+          },
+          "accessibility": {
+            "median": 100,
+            "min": 100,
+            "max": 100
+          },
+          "best-practices": {
+            "median": 100,
+            "min": 100,
+            "max": 100
+          },
+          "seo": {
+            "median": 100,
+            "min": 100,
+            "max": 100
+          }
+        },
+        "metrics": {
+          "fcpMs": {
+            "median": 211.7944,
+            "min": 211.3804,
+            "max": 212.7572
+          },
+          "lcpMs": {
+            "median": 603.6916,
+            "min": 574.1358,
+            "max": 609.0706
+          },
+          "tbtMs": {
+            "median": 16,
+            "min": 13,
+            "max": 22
+          },
+          "cls": {
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "speedIndexMs": {
+            "median": 211.7944,
+            "min": 211.3804,
+            "max": 212.7572
+          }
+        }
+      }
+    ],
+    "runs": [
+      {
+        "device": "mobile",
+        "run": 1,
+        "scores": {
+          "performance": 94,
+          "accessibility": 100,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "fcpMs": 784.8688999999999,
+        "lcpMs": 2662.3033499999997,
+        "tbtMs": 174,
+        "cls": 0,
+        "warnings": []
+      },
+      {
+        "device": "mobile",
+        "run": 2,
+        "scores": {
+          "performance": 93,
+          "accessibility": 100,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "fcpMs": 765.1248,
+        "lcpMs": 2675.6872000000003,
+        "tbtMs": 203,
+        "cls": 0,
+        "warnings": []
+      },
+      {
+        "device": "mobile",
+        "run": 3,
+        "scores": {
+          "performance": 94,
+          "accessibility": 100,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "fcpMs": 766.6121,
+        "lcpMs": 2586.9181499999995,
+        "tbtMs": 201,
+        "cls": 0,
+        "warnings": []
+      },
+      {
+        "device": "desktop",
+        "run": 1,
+        "scores": {
+          "performance": 100,
+          "accessibility": 100,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "fcpMs": 212.7572,
+        "lcpMs": 574.1358,
+        "tbtMs": 13,
+        "cls": 0,
+        "warnings": []
+      },
+      {
+        "device": "desktop",
+        "run": 2,
+        "scores": {
+          "performance": 100,
+          "accessibility": 100,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "fcpMs": 211.7944,
+        "lcpMs": 603.6916,
+        "tbtMs": 16,
+        "cls": 0,
+        "warnings": []
+      },
+      {
+        "device": "desktop",
+        "run": 3,
+        "scores": {
+          "performance": 100,
+          "accessibility": 100,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "fcpMs": 211.3804,
+        "lcpMs": 609.0706,
+        "tbtMs": 22,
+        "cls": 0,
+        "warnings": []
+      }
+    ],
+    "profiles": [
+      {
+        "device": "mobile",
+        "throttling": {
+          "rttMs": 150,
+          "throughputKbps": 1638.4,
+          "requestLatencyMs": 562.5,
+          "downloadThroughputKbps": 1474.5600000000002,
+          "uploadThroughputKbps": 675,
+          "cpuSlowdownMultiplier": 4
+        },
+        "throttlingMethod": "simulate",
+        "screenEmulation": {
+          "mobile": true,
+          "width": 412,
+          "height": 823,
+          "deviceScaleFactor": 1.75,
+          "disabled": false
+        }
+      },
+      {
+        "device": "desktop",
+        "throttling": {
+          "rttMs": 40,
+          "throughputKbps": 10240,
+          "requestLatencyMs": 0,
+          "downloadThroughputKbps": 0,
+          "uploadThroughputKbps": 0,
+          "cpuSlowdownMultiplier": 1
+        },
+        "throttlingMethod": "simulate",
+        "screenEmulation": {
+          "mobile": false,
+          "width": 1350,
+          "height": 940,
+          "deviceScaleFactor": 1,
+          "disabled": false
+        }
+      }
+    ]
+  },
+  "dependencyAudit": {
+    "production": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "fullIncludingDevelopment": {
+      "info": 0,
+      "low": 0,
+      "moderate": 4,
+      "high": 0,
+      "critical": 0,
+      "total": 4
+    }
+  },
+  "apiLoad": {
+    "approved": true,
+    "status": "partial baseline executed; failed sustained/burst targets",
+    "measurements": "2026-10-29-api.json",
+    "initialDNSBlocker": "resolved",
+    "cleanup": "verified; zero benchmark records and owned server stopped"
+  },
+  "latestValidation": {
+    "commit": "31b4f48f96d9c8ca53fe82f8a31eb2246f65a4bf",
+    "ciRun": "https://github.com/DharmBharodiya/nextin/actions/runs/40961236542",
+    "unit": {
+      "passed": 184,
+      "failed": 0,
+      "skipped": 0,
+      "files": 20
+    },
+    "postgresql": {
+      "passed": 42,
+      "failed": 0,
+      "skipped": 0,
+      "execution": "required CI disposable PostgreSQL"
+    },
+    "browser": {
+      "passed": 24,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "durationSeconds": 46.9,
+      "execution": "local real-provider desktop/mobile; earlier 23/24 failure retained in Day 5"
+    },
+    "combinedPassingCases": 250,
+    "lint": "passed",
+    "typecheck": "passed",
+    "productionBuild": "passed"
+  },
+  "apiBenchmark": {
+    "artifact": "2026-10-29-api.json",
+    "report": "../API_BENCHMARKS.md",
+    "applicationCommit": "3e272b1e56110fc28b6440f9025f6ad9c18fc3c5",
+    "status": "partial baseline; sustained and burst join targets failed; includes retained harness verification/export failures",
+    "optimizationComparison": null
+  },
+  "initialApiLoadStatus": {
+    "approved": true,
+    "status": "blocked",
+    "reason": "benchmark-only Supabase API hostname returns ENOTFOUND",
+    "measurements": null
+  }
+}

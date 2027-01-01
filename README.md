@@ -1,101 +1,128 @@
 # Nextin
 
-The launch layer for what’s next. A minimalist launch platform for developers and independent makers.
+A launch page and waiting room for products with a limited number of spots.
 
-Nextin supports Supabase SSR authentication, owner-authorized launches, public pages, branded share cards, verified FIFO queues, expiring offers and idempotent invitation claims. The waiting room and organizer dashboard display real persisted state. Day 4 adds transactional capacity protection and Supabase Cron processing while preserving the existing design.
+**Status:** it runs locally against a Supabase project. It has not been deployed, and it is not ready for public high-traffic use. See [known limits](#known-limits).
 
-Product scope: [Master spec](docs/MASTER_SPEC.md). Implementation: [Architecture](docs/ARCHITECTURE.md). Design: [Design system](docs/DESIGN_SYSTEM.md). Workflow: [AGENTS.md](AGENTS.md). Checkpoints: [Day 2](docs/DAY_2.md), [Day 3](docs/DAY_3.md), [Day 4](docs/DAY_4.md).
+## The problem
+
+You have 100 beta invitations and 5,000 people arrive at once. A simple "count the claims, then insert one" check breaks: two requests read the same count, both see a free spot, and you give away 101. Retries after a timeout can take a second spot, and people who never respond hold spots that others want.
+
+Nextin gives each verified visitor one numbered place in a queue, offers spots in order, and takes back any offer that isn't claimed in time.
+
+## How it works
+
+1. An organizer creates a launch with a capacity and a start time, then publishes it.
+2. A visitor signs in with a confirmed email and joins. They get a permanent queue number; joining again returns the same one.
+3. Free spots are offered to the next people in line. An offer lasts five minutes by default.
+4. The visitor claims the offer and gets a reference code. Claiming again returns the same code.
+5. Unclaimed offers expire and the spot goes to the next person. An expired visitor can't rejoin that launch.
+
+Queue order is the order in which the database processes joins, which can differ slightly from the order people clicked. The waiting room checks for changes every 10 seconds while it is visible. Nobody is emailed about an offer, so a visitor has to keep the page open.
+
+## Architecture
+
+One Next.js app and one PostgreSQL database. There is no Redis, message queue or WebSocket server.
+
+```mermaid
+flowchart TD
+    B["Browser<br/>polls every 10 s"] --> N["Next.js app<br/>pages, API routes, access checks"]
+    N -->|verify session| A["Supabase Auth"]
+    N -->|"postgres.js, 5 connections per process"| P[("PostgreSQL<br/>queue, offer and claim functions")]
+    C["pg_cron, every minute"] -->|expire and offer| P
+```
+
+The stack is Next.js 16.5.3 (App Router), React 19.3, TypeScript, Supabase Auth, PostgreSQL 17 and Drizzle migrations. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the details.
+
+## How overselling is prevented
+
+The rule is: **active offers + confirmed claims ≤ capacity**. PostgreSQL enforces it, not the app, so it does not depend on how many app servers are running.
+
+- **One lock per launch.** Joins, offers, claims and expiry all lock the launch's row first, so work on one launch happens one step at a time.
+- **Counting under the lock.** [`nextin_process_admission`](drizzle/0005_admission-processing.sql#L2) expires old offers, counts what is taken, and only then offers what is left.
+- **A second check at commit.** [`nextin_capacity_guard`](drizzle/0008_admission-isolation.sql#L15) counts again when a transaction commits and rejects it if it would go over capacity. This also covers SQL that bypasses the functions above.
+- **Safe retries.** [`nextin_claim_offer`](drizzle/0006_idempotent-claims.sql#L1) returns the existing claim if there is one. [Unique constraints](drizzle/0004_wooden_mentor.sql#L26-L28) allow one claim per offer and per queue entry.
+- **One place per visitor.** [`nextin_join_queue`](drizzle/0009_atomic-queue-join.sql#L3) checks for an existing entry under the lock, backed by a [unique constraint](drizzle/0003_true_doctor_faustus.sql#L10).
+
+Deadlines use the database clock, read after the lock is held, so a late claim is refused even if the cleanup job hasn't run.
+
+One gap: deleting a user's account also deletes their claim, which frees the spot. The app has no account deletion feature, but an admin could do this in Supabase.
 
 ## Local setup
 
-Use Node 22.13.1 and npm 10.9.2, or a compatible newer Node 22 release. Windows PowerShell may require `npm.cmd` and `npx.cmd`.
+You need Node 22.13.1 or a later 22.x release, and a [Supabase](https://supabase.com) project. There is no fully offline setup yet.
 
-```sh
-npm ci
-```
+1. Install packages: `npm ci`
+2. Follow [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) to set up email confirmation, the callback URL and the database certificate.
+3. Copy `.env.example` to `.env.local` and fill it in. Git ignores `.env.local`; never commit it. No service-role key is needed.
+4. Read [docs/MIGRATIONS.md](docs/MIGRATIONS.md), then check the connection, apply the migrations and confirm them:
 
-Copy `.env.example` to ignored `.env.local`. Supply the real Supabase URL, publishable key, PostgreSQL connection URL, CA configuration, and `APP_URL=http://localhost:3000`. Follow [Supabase setup](docs/SUPABASE_SETUP.md) for default-template email confirmation, callbacks, and verified TLS. No service-role key is needed. Never commit credentials or downloaded certificates.
+   ```sh
+   npm run db:check
+   npm run db:migrate
+   npm run db:status
+   ```
 
-Inspect the [version-controlled migrations](docs/MIGRATIONS.md) before applying them to an authorized database:
+5. Start the app with `npm run dev` and open <http://localhost:3000>.
 
-```sh
-npm run db:check
-npm run db:migrate
-npm run db:status
-npm run dev
-```
+Offers also need a scheduled job, so that they expire when nobody has the page open. Enable Cron in the Supabase dashboard, then run `npm run cron:install` and `npm run cron:status`.
 
-Open http://localhost:3000. Interface fonts retain `next/font`, requiring Google Fonts access on the first build. Social PNG fonts and licenses are bundled locally.
+The first build downloads fonts from Google. On Windows PowerShell you may need `npm.cmd` instead of `npm`.
 
-For background admission/expiry, enable Supabase Dashboard → Integrations → Cron
-(`pg_cron`). Review `nextin-admission`: every minute (`* * * * *`), SQL
-`select public.nextin_admission_tick()`. After migrations and the visitor UI are
-ready, register and verify it on the intended project:
+## Tests
 
-```sh
-npm run cron:install
-npm run cron:status
-```
-
-Installation updates only that named job owned by the database role; it installs
-no extension and needs no HTTP worker/service-role key/extra secret. The authorized
-development project is configured, with actual execution and offline expiry verified.
-Production needs the same reviewed setup on its own database.
-
-## Working flow
-
-1. Sign up and confirm your email in the original browser, or sign in with an already confirmed account.
-2. Create a launch at `/dashboard/drops/new`. Local launch time is stored as a UTC instant.
-3. Save a draft, edit it from the dashboard, then publish. Published URLs stay stable.
-4. Visit `/d/[slug]`, copy its public URL, or pause/resume/end the launch.
-5. Open `/dashboard/drops/[id]/share`, preview Minimal/Editorial/Poster, and download a real 1200 × 630 PNG. Public social previews use the saved launch theme.
-6. As a visitor, enter `/d/[slug]/status`, sign in with a verified email, and join once the launch opens. Refreshing or retrying retains the same saved queue number.
-7. Claim an offered invitation before its database deadline and retain the saved reference. Retries/reloads return the same claim. Expired offers are terminal; capacity goes to the next waiting visitor.
-8. View total joined, waiting, active offers, confirmed claims, expired offers and available capacity as the owner; refresh launch management for the latest snapshot. Pausing prevents allocation while preserving valid offers. Closing expires active offers and retains claims. Capacity edits cannot invalidate occupied inventory.
-
-Drafts and organizer identifiers never enter public pages/images. Private previews and metrics require ownership. Visitor status exposes only that account's entry, offer and proof. Joining assigns a durable number; processing reserves an offer and a successful claim confirms the invitation. Queue length is independent of invitation capacity; new joins stop when all invitations are confirmed.
-
-Offers default to five minutes. Trusted database configuration can set a drop's
-`offer_ttl_seconds` from 1–3600; changes affect future offers only. Deadlines and
-claim decisions use database time. Cron may add up to the next minute plus runtime,
-backlog and polling delays; claim validity does not depend on timely scheduling.
-
-## Validation
+These need no database:
 
 ```sh
 npm run lint
 npm run typecheck
 npm test
-npm run test:db
-npm run build
-npx playwright install chromium
-npm run test:e2e
 ```
 
-Live database/browser tests use an authorized confirmed account through `E2E_TEST_EMAIL` and `E2E_TEST_PASSWORD` in ignored `.env.local`. Constraint assertions roll back; transactional queue/browser tests create uniquely named launches and delete only their own scoped data. They never create or delete live Auth users. Never use an arbitrary production account or point `TEST_DATABASE_URL` at a hosted database.
+> [!WARNING]
+> `npm run test:db` and `npm run test:e2e` can use the **hosted database in your `.env.local`**. They sign in to a real account, create launches, and delete the ones they created. Point `.env.local` at a project made for testing, never at production. Pause the `nextin-admission` cron job before running `test:db`, because it can change test data mid-run.
 
-Run deterministic SQL tests in an isolated development/test database without an
-active admission schedule. After installation, pause only that project's
-`nextin-admission` job in Dashboard → Integrations → Cron before the SQL suite,
-then re-enable and verify it afterward, or use disposable PostgreSQL. A real worker
-can legitimately change a fixture while its pre-processing state is being asserted.
-Never reset/truncate the project or disable unrelated jobs. The reported live SQL
-regression ran before activation; offline Cron expiry was tested separately through
-read-only observation and scoped cleanup.
+`test:db` uses a disposable database only when `TEST_DATABASE_URL` is set, as it is in CI. Before the first `test:e2e`, run `npm run build` and `npx playwright install chromium`.
 
-Playwright owns a production server on port 3100 with a matching canonical origin. It checks desktop/mobile Chromium, 320px overflow, accessibility, protected routes, session/logout, launch management, real PNG downloads and metadata. Visitors exercise joining/retries, persistence, all themes, actual offers/countdowns/claims/expiry/confirmation, pause/resume/close, capacity edits, offline recovery, expired-session privacy and six owner metrics. Credential-bearing traces/videos are disabled and screenshot emails masked. Build before browser tests. Reports use ignored `playwright-report/` and `test-results/`.
+| Suite | Tests | In CI |
+| --- | ---: | --- |
+| Unit | 198 | All run |
+| PostgreSQL integration | 46 | All run, on a disposable PostgreSQL 17 |
+| Browser (desktop and mobile Chromium) | 24 | 16 run; 8 need hosted credentials and are skipped |
 
-CI uses disposable PostgreSQL 17 with a small provider-schema fixture, applies real migrations, and tests constraints/RLS, concurrent joining/admission/claims, FIFO, expiry/capacity reuse, rollback/recovery, authorization, capacity reduction, isolation guards, metrics, checksums, public pages and PNGs. It does not simulate hosted Supabase Auth. Live tests skip without explicit credentials; synthetic visitors are restricted to disposable CI. Each checkpoint is checked, committed, pushed and gated on its exact SHA's required CI before further development. Merging requires user approval.
+The integration tests run real competing transactions: 16 duplicate joins, 16 admission runs for one spot, 16 identical claims, and claims racing expiry or closing. They do not cover many different people claiming scarce spots at once, several app servers, or a server dying mid-request.
 
-## Remaining setup and limitations
+## Load results
 
-Local Supabase/database configuration is verified. Receiving and clicking a real default-template confirmation email still needs mailbox testing; secure PKCE callback success/failure has automated coverage. Cross-browser confirmation can verify email without automatic login; normal password sign-in remains available.
+These are small runs on one Windows laptop, with the app and k6 sharing the machine and a hosted Supabase database. They used Next.js 16.4.3 and have not been repeated on 16.5.3. Most ran once or twice, so treat them as early evidence, not as limits the system can sustain.
 
-Hosting requires actual Vercel environment values, full PEM CA as server-only `DATABASE_SSL_CA`, HTTPS `APP_URL`, and matching Supabase Site URL/callback allowlist. Local setup does not constitute a deployed release. Verify provider delivery limits and production SMTP before opening signup to real users.
+| Test | Result | What it doesn't show |
+| --- | --- | --- |
+| 1,000 joins per minute | **Failed** (October 2026). 14 of 19 completed requests timed out. | Joining has since been rewritten, but this target **has not been retried**. |
+| 100 people joining at once | 0 of 100 succeeded before the rewrite; 100 of 100 after, with a p95 of 4.5 s | One run of each version |
+| 100 joins, one at a time | p95 fell from 665 ms to 273 ms with the rewrite | One run of each version |
+| 100 claim requests | 1 claim and 99 identical retries; p95 760 ms | **One visitor retrying one offer**, not 100 people competing |
+| 1,000 offers | Created in 7.1 s and 7.6 s | There were **1,000 spots for 1,000 people**, so it could not have oversold |
+| 100 visitors polling | No errors in 600 requests; p95 2.3 s | Two runs; the second one's summary failed to export and was recovered from raw data |
 
-The waiting room polls every 10 seconds while visible and refreshes on focus/reconnection. No wait-time estimates, progress percentages, or invitations are fabricated. This is correctness coverage, not a load benchmark or full cross-browser certification.
+**About the 760 ms claim p95:** it was mostly start-up. The run was 100 requests in 1.6 seconds, and 18 of the 20 slowest were among the first 20 sent. Later groups of 20 had medians of 163–245 ms. The likely cause is requests waiting while the five database connections opened, but that hasn't been confirmed. An earlier claim run had a p95 of 878 ms and is recorded as failed, because its check for identical responses was faulty.
 
-Day 4 admission is implemented; [the handoff](docs/DAY_4.md) records migrations,
-invariants, executed tests, all checkpoint SHAs/CI outcomes and scheduling limits.
-Next work is measured load testing, release hardening and actual hosting setup.
-No Redis, WebSockets, Stripe, or public SDK has been introduced.
+**About overselling:** no run exceeded capacity. The better evidence is the integration tests and the constraints above, because no load test has had many different people competing to claim a few spots.
+
+Full reports, including every failed run: [October baseline](docs/API_BENCHMARKS.md), [November join comparison](docs/QUEUE_COMPARISON.md) and the [metrics JSON](docs/metrics). The tooling is in [benchmarks/](benchmarks).
+
+## Known limits
+
+- No rate limiting or bot protection. One person can join with several email accounts.
+- No lock or statement timeouts, so one stuck transaction can block a launch.
+- No health check, metrics or server-side error logging.
+- Every queued visitor's status check takes the launch lock, so adding servers won't speed up one busy launch.
+- Email delivery hasn't been tested from a real inbox, and browser tests cover Chromium only.
+
+## More
+
+[Product spec](docs/MASTER_SPEC.md) · [Design system](docs/DESIGN_SYSTEM.md) · [Working rules](AGENTS.md) · Development logs: [Day 1](docs/DAY_1.md), [2](docs/DAY_2.md), [3](docs/DAY_3.md), [4](docs/DAY_4.md), [5](docs/DAY_5.md)
+
+## License
+
+[MIT](LICENSE). The fonts in `assets/fonts` have their own licenses, included alongside them.

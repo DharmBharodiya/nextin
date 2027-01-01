@@ -28,7 +28,7 @@ export function WaitingRoom({ initial }: { initial: QueueSnapshot }) {
   const controller = useRef<AbortController | null>(null);
   const mounted = useRef(false);
   const queueRef = useRef(initial);
-  const refreshAfterClaim = useRef(false);
+  const refreshAfterMutation = useRef(false);
   const slug = initial.drop.slug;
 
   useEffect(() => { queueRef.current = queue; }, [queue]);
@@ -47,7 +47,8 @@ export function WaitingRoom({ initial }: { initial: QueueSnapshot }) {
         method: method === "GET" ? "GET" : "POST", cache: "no-store", credentials: "same-origin", signal: abort.signal,
         ...(method !== "GET" ? { headers: { "Content-Type": "application/json" }, body: "{}" } : {}),
       });
-      if (!mounted.current || abort.signal.aborted) return;
+      if (!mounted.current) return;
+      if (abort.signal.aborted) throw new Error("Request aborted");
       if (response.status === 401) {
         setAuthRequired(true);
         setError("Sign in again with a verified email to view your place.");
@@ -56,7 +57,7 @@ export function WaitingRoom({ initial }: { initial: QueueSnapshot }) {
       if (response.status === 404) {
         if (claiming) {
           setError("This offer is no longer available. Refresh to check your saved status.");
-          refreshAfterClaim.current = true;
+          refreshAfterMutation.current = true;
           return;
         }
         setUnavailable(true);
@@ -64,7 +65,8 @@ export function WaitingRoom({ initial }: { initial: QueueSnapshot }) {
         return;
       }
       if (!response.ok) {
-        if (claiming && [409, 410].includes(response.status)) refreshAfterClaim.current = true;
+        if (method !== "GET" && ([409, 410].includes(response.status) || response.status >= 500))
+          refreshAfterMutation.current = true;
         setError(response.status === 410 ? "This offer has expired. Checking your saved status."
           : response.status === 409
           ? "This launch is not accepting new entries. Refresh to check its status."
@@ -75,7 +77,8 @@ export function WaitingRoom({ initial }: { initial: QueueSnapshot }) {
       if (claiming) {
         const parsed = confirmedClaimSchema.safeParse(body.claim);
         if (!parsed.success || parsed.data.offerId !== offer!.id) throw new Error("Invalid confirmation response");
-        if (!mounted.current || abort.signal.aborted) return;
+        if (!mounted.current) return;
+        if (abort.signal.aborted) throw new Error("Request aborted");
         setQueue(previous => {
           if (!previous.entry || !previous.admission || previous.admission.offer?.id !== parsed.data.offerId) return previous;
           return { ...previous, entry: { ...previous.entry, status: "confirmed" },
@@ -83,20 +86,26 @@ export function WaitingRoom({ initial }: { initial: QueueSnapshot }) {
               offer: { ...previous.admission.offer, status: "claimed" } } };
         });
         setError(null);
-        refreshAfterClaim.current = true;
+        refreshAfterMutation.current = true;
         return;
       }
       const parsed = queueSnapshotSchema.safeParse(body.queue);
       if (!parsed.success || parsed.data.drop.slug !== slug)
         throw new Error("Invalid queue response");
-      if (!mounted.current || abort.signal.aborted) return;
+      if (!mounted.current) return;
+      if (abort.signal.aborted) throw new Error("Request aborted");
       setQueue(parsed.data);
       setError(null);
       setAuthRequired(false);
       setUnavailable(false);
     } catch {
-      if (mounted.current)
-        setError("Updates are unavailable. Your last saved place is shown. Retry when connected.");
+      if (mounted.current) {
+        setError(method === "GET" ? "Updates are unavailable. Your last saved place is shown. Retry when connected."
+          : "We couldn’t confirm that request. Checking your saved status.");
+        // A lost response does not prove a mutation rolled back. Read persisted
+        // state once rather than silently submitting another join or claim.
+        if (method !== "GET") refreshAfterMutation.current = true;
+      }
     } finally {
       window.clearTimeout(timeout);
       inFlight.current = false;
@@ -105,8 +114,8 @@ export function WaitingRoom({ initial }: { initial: QueueSnapshot }) {
   }, [slug]);
 
   useEffect(() => {
-    if (operation !== null || !refreshAfterClaim.current) return;
-    refreshAfterClaim.current = false;
+    if (operation !== null || !refreshAfterMutation.current) return;
+    refreshAfterMutation.current = false;
     const refresh = window.setTimeout(() => void requestQueue(), 0);
     return () => window.clearTimeout(refresh);
   }, [operation, requestQueue]);

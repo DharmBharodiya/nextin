@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { unstable_doesMiddlewareMatch as doesProxyMatch } from "next/experimental/testing/server";
 const { createServerClient, setCookie, cookieStore } = vi.hoisted(() => {
   const setCookie = vi.fn();
   return {
@@ -20,6 +21,7 @@ vi.mock("next/server", async (importOriginal) => ({
 }));
 import { createAuthClient } from "@/lib/auth/server";
 import { refreshAuthSession } from "@/lib/auth/proxy";
+import { config, proxy } from "@/proxy";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -105,3 +107,38 @@ it("preserves refreshed request cookies, response cookies, and cache headers", a
   expect(response.headers.get("expires")).toBe("0");
   expect(response.headers.get("pragma")).toBe("no-cache");
 });
+
+it.each([
+  "/dashboard", "/login", "/signup", "/auth/callback?code=fixture",
+  "/api/drops", "/api/drops/fixture/publish",
+  "/d/test-launch/status", "/d/test-launch/status?return=fixture",
+  "/api/queue/test-launch", "/api/offers/fixture", "/api/offers/fixture/claim",
+])("refreshes session cookies before private/auth route %s", path => {
+  expect(doesProxyMatch({ config, url: `http://localhost:3000${path}` })).toBe(true);
+});
+
+it.each([
+  "/", "/d/test-launch", "/d/test-launch/opengraph-image",
+  "/api/queue/test-launch/stats", "/_next/static/fixture.js", "/icon.svg",
+])("keeps public launch/aggregate/assets outside session refresh: %s", path => {
+  expect(doesProxyMatch({ config, url: `http://localhost:3000${path}` })).toBe(false);
+});
+
+it.each(["/d/test-launch/status", "/api/queue/test-launch", "/api/offers/fixture/claim"])(
+  "persists visitor refresh cookies and private headers on %s", async path => {
+    const getClaims = vi.fn(async () => {
+      createServerClient.mock.calls[0][2].cookies.setAll([
+        { name: "visitor-session", value: "refreshed-fixture", options: { path: "/", sameSite: "lax" } },
+      ], { "Cache-Control": "private, no-store", Pragma: "no-cache", Expires: "0" });
+    });
+    createServerClient.mockReturnValue({ auth: { getClaims } });
+    const request = new NextRequest(`http://localhost:3000${path}`);
+    const response = await proxy(request);
+    expect(getClaims).toHaveBeenCalledOnce();
+    expect(request.cookies.get("visitor-session")?.value).toBe("refreshed-fixture");
+    expect(response.cookies.get("visitor-session")?.value).toBe("refreshed-fixture");
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(response.headers.get("pragma")).toBe("no-cache");
+    expect(response.headers.get("expires")).toBe("0");
+  },
+);

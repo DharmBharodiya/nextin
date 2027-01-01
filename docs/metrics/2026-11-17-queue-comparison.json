@@ -1,0 +1,682 @@
+{
+  "measuredOn": "2026-11-17",
+  "branch": "feat/performance-hardening",
+  "status": "approved pilot completed; expected baseline burst failed and retained; optimized profiles passed",
+  "targetFingerprint": "684b7a15088d651412e101e61b8caddcf262623cb66cb2a894c8e1ad92e7f1ce",
+  "approval": {
+    "maxAccounts": 101,
+    "maxAuthRequests": 1001,
+    "maxRuns": 6,
+    "maxRepetitions": 1,
+    "timedRequestCeiling": 406,
+    "canaryCeiling": 6,
+    "confirmationDate": "2026-11-17"
+  },
+  "environment": {
+    "os": "win32",
+    "release": "10.0.26300",
+    "node": "v22.13.1",
+    "cpuModel": "AMD Ryzen 7 5800H with Radeon Graphics         ",
+    "logicalCPUs": 16,
+    "hostMemoryBytes": 16476778496,
+    "databaseCPU": "unavailable",
+    "databaseMemory": "unavailable",
+    "appOrigin": "http://localhost:3200",
+    "postgresVersion": "17.11",
+    "isolation": "read committed",
+    "cron": "disabled",
+    "poolSize": 5,
+    "k6": "2.3.0",
+    "next": "16.4.3",
+    "migrationCount": 10,
+    "migrationDigest": "04284d785040dfb4b8f99f7882d3e9c4eb6989094b299171b924ac1132e17c3b",
+    "requestTimeoutSeconds": 10,
+    "sampleIntervalMs": 2500
+  },
+  "runs": [
+    {
+      "ordinal": 1,
+      "variant": "baseline",
+      "scenario": "smoke",
+      "appCommit": "3e272b1e56110fc28b6440f9025f6ad9c18fc3c5",
+      "harnessCommit": "c845f9a13319c9f499f3ba739694735c3d148d6e",
+      "status": "passed",
+      "exitCode": 0,
+      "startedAt": "2026-11-17T20:21:55.035Z",
+      "metrics": {
+        "requests": 3,
+        "requestsPerSecond": 1.6232603248555137,
+        "p50ms": 597.3976,
+        "p95ms": 657.77104,
+        "p99ms": 663.137568,
+        "httpErrorRate": 0,
+        "applicationErrorRate": 0,
+        "newJoins": 3,
+        "duplicateJoins": 0,
+        "createdClaims": null,
+        "retriedClaims": null,
+        "claimProofSamples": null,
+        "droppedIterations": null,
+        "durationSeconds": 1.8481324
+      },
+      "wallDurationSeconds": 1.9602653999999997,
+      "before": {
+        "capacity": 1,
+        "next_entry_number": 1,
+        "entries": 0,
+        "visitors": 0,
+        "numbers": 0,
+        "max_number": 0,
+        "waiting": 0,
+        "offered": 0,
+        "confirmed": 0,
+        "offers": 0,
+        "active": 0,
+        "claims": 0,
+        "claimed_offers": 0,
+        "claimed_entries": 0,
+        "invalid_claims": 0,
+        "fifo_violations": 0
+      },
+      "after": {
+        "capacity": 1,
+        "next_entry_number": 4,
+        "entries": 3,
+        "visitors": 3,
+        "numbers": 3,
+        "max_number": 3,
+        "waiting": 2,
+        "offered": 1,
+        "confirmed": 0,
+        "offers": 1,
+        "active": 1,
+        "claims": 0,
+        "claimed_offers": 0,
+        "claimed_entries": 0,
+        "invalid_claims": 0,
+        "fifo_violations": 0
+      },
+      "postDrain": null,
+      "invariantSamples": 1,
+      "observationFailed": false,
+      "contention": {
+        "maxLockWaiters": 0,
+        "maxBlockedBackends": 0,
+        "deadlockCounterDelta": 0
+      },
+      "resources": {
+        "app": {
+          "samples": 1,
+          "peakWorkingSetBytes": 95596544,
+          "peakPrivateBytes": 107937792,
+          "sampledCPUSecondsDelta": null
+        },
+        "generator": {
+          "samples": 1,
+          "peakWorkingSetBytes": 30523392,
+          "peakPrivateBytes": 61980672,
+          "sampledCPUSecondsDelta": null
+        }
+      }
+    },
+    {
+      "ordinal": 2,
+      "variant": "baseline",
+      "scenario": "sequential",
+      "appCommit": "3e272b1e56110fc28b6440f9025f6ad9c18fc3c5",
+      "harnessCommit": "c845f9a13319c9f499f3ba739694735c3d148d6e",
+      "status": "passed",
+      "exitCode": 0,
+      "startedAt": "2026-11-17T20:22:00.033Z",
+      "metrics": {
+        "requests": 100,
+        "requestsPerSecond": 1.6789093858354713,
+        "p50ms": 565.72125,
+        "p95ms": 665.4622899999999,
+        "p99ms": 927.6632290000069,
+        "httpErrorRate": 0,
+        "applicationErrorRate": 0,
+        "newJoins": 100,
+        "duplicateJoins": 0,
+        "createdClaims": null,
+        "retriedClaims": null,
+        "claimProofSamples": null,
+        "droppedIterations": null,
+        "durationSeconds": 59.562476000000004
+      },
+      "wallDurationSeconds": 59.6823916,
+      "before": {
+        "capacity": 1,
+        "next_entry_number": 1,
+        "entries": 0,
+        "visitors": 0,
+        "numbers": 0,
+        "max_number": 0,
+        "waiting": 0,
+        "offered": 0,
+        "confirmed": 0,
+        "offers": 0,
+        "active": 0,
+        "claims": 0,
+        "claimed_offers": 0,
+        "claimed_entries": 0,
+        "invalid_claims": 0,
+        "fifo_violations": 0
+      },
+      "after": {
+        "capacity": 1,
+        "next_entry_number": 101,
+        "entries": 100,
+        "visitors": 100,
+        "numbers": 100,
+        "max_number": 100,
+        "waiting": 99,
+        "offered": 1,
+        "confirmed": 0,
+        "offers": 1,
+        "active": 1,
+        "claims": 0,
+        "claimed_offers": 0,
+        "claimed_entries": 0,
+        "invalid_claims": 0,
+        "fifo_violations": 0
+      },
+      "postDrain": null,
+      "invariantSamples": 24,
+      "observationFailed": false,
+      "contention": {
+        "maxLockWaiters": 0,
+        "maxBlockedBackends": 0,
+        "deadlockCounterDelta": 0
+      },
+      "resources": {
+        "app": {
+          "samples": 24,
+          "peakWorkingSetBytes": 126627840,
+          "peakPrivateBytes": 145620992,
+          "sampledCPUSecondsDelta": 2.734375
+        },
+        "generator": {
+          "samples": 24,
+          "peakWorkingSetBytes": 34701312,
+          "peakPrivateBytes": 65232896,
+          "sampledCPUSecondsDelta": 0.671875
+        }
+      }
+    },
+    {
+      "ordinal": 3,
+      "variant": "baseline",
+      "scenario": "burst",
+      "appCommit": "3e272b1e56110fc28b6440f9025f6ad9c18fc3c5",
+      "harnessCommit": "c845f9a13319c9f499f3ba739694735c3d148d6e",
+      "status": "failed",
+      "exitCode": 99,
+      "startedAt": "2026-11-17T20:23:02.955Z",
+      "metrics": {
+        "requests": 100,
+        "requestsPerSecond": 9.980795253197654,
+        "p50ms": 9999.4418,
+        "p95ms": 10000.5155,
+        "p99ms": 10000.551094,
+        "httpErrorRate": 1,
+        "applicationErrorRate": 1,
+        "newJoins": 0,
+        "duplicateJoins": 0,
+        "createdClaims": null,
+        "retriedClaims": null,
+        "claimProofSamples": null,
+        "droppedIterations": null,
+        "durationSeconds": 10.0192417
+      },
+      "wallDurationSeconds": 10.4682868,
+      "before": {
+        "capacity": 1,
+        "next_entry_number": 1,
+        "entries": 0,
+        "visitors": 0,
+        "numbers": 0,
+        "max_number": 0,
+        "waiting": 0,
+        "offered": 0,
+        "confirmed": 0,
+        "offers": 0,
+        "active": 0,
+        "claims": 0,
+        "claimed_offers": 0,
+        "claimed_entries": 0,
+        "invalid_claims": 0,
+        "fifo_violations": 0
+      },
+      "after": {
+        "capacity": 1,
+        "next_entry_number": 36,
+        "entries": 35,
+        "visitors": 35,
+        "numbers": 35,
+        "max_number": 35,
+        "waiting": 35,
+        "offered": 0,
+        "confirmed": 0,
+        "offers": 0,
+        "active": 0,
+        "claims": 0,
+        "claimed_offers": 0,
+        "claimed_entries": 0,
+        "invalid_claims": 0,
+        "fifo_violations": 0
+      },
+      "postDrain": {
+        "recordedAt": "2026-11-17T20:24:10.756Z",
+        "inventory": {
+          "capacity": 1,
+          "next_entry_number": 101,
+          "entries": 100,
+          "visitors": 100,
+          "numbers": 100,
+          "max_number": 100,
+          "waiting": 99,
+          "offered": 1,
+          "confirmed": 0,
+          "offers": 1,
+          "active": 1,
+          "claims": 0,
+          "claimed_offers": 0,
+          "claimed_entries": 0,
+          "invalid_claims": 0,
+          "fifo_violations": 0
+        },
+        "lockWaiters": 0,
+        "blockedBackends": 0
+      },
+      "invariantSamples": 5,
+      "observationFailed": false,
+      "contention": {
+        "maxLockWaiters": 4,
+        "maxBlockedBackends": 4,
+        "deadlockCounterDelta": 0
+      },
+      "resources": {
+        "app": {
+          "samples": 4,
+          "peakWorkingSetBytes": 157396992,
+          "peakPrivateBytes": 179146752,
+          "sampledCPUSecondsDelta": 1.421875
+        },
+        "generator": {
+          "samples": 4,
+          "peakWorkingSetBytes": 105701376,
+          "peakPrivateBytes": 136605696,
+          "sampledCPUSecondsDelta": 0.015625
+        }
+      }
+    },
+    {
+      "ordinal": 4,
+      "variant": "optimized",
+      "scenario": "smoke",
+      "appCommit": "de0b157066a88a1fb4c64f2580d5b49f41fbde22",
+      "harnessCommit": "c845f9a13319c9f499f3ba739694735c3d148d6e",
+      "status": "passed",
+      "exitCode": 0,
+      "startedAt": "2026-11-17T20:24:51.204Z",
+      "metrics": {
+        "requests": 3,
+        "requestsPerSecond": 3.439509067405779,
+        "p50ms": 281.593,
+        "p95ms": 301.94776,
+        "p99ms": 303.757072,
+        "httpErrorRate": 0,
+        "applicationErrorRate": 0,
+        "newJoins": 3,
+        "duplicateJoins": 0,
+        "createdClaims": null,
+        "retriedClaims": null,
+        "claimProofSamples": null,
+        "droppedIterations": null,
+        "durationSeconds": 0.8722175
+      },
+      "wallDurationSeconds": 0.9534946,
+      "before": {
+        "capacity": 1,
+        "next_entry_number": 1,
+        "entries": 0,
+        "visitors": 0,
+        "numbers": 0,
+        "max_number": 0,
+        "waiting": 0,
+        "offered": 0,
+        "confirmed": 0,
+        "offers": 0,
+        "active": 0,
+        "claims": 0,
+        "claimed_offers": 0,
+        "claimed_entries": 0,
+        "invalid_claims": 0,
+        "fifo_violations": 0
+      },
+      "after": {
+        "capacity": 1,
+        "next_entry_number": 4,
+        "entries": 3,
+        "visitors": 3,
+        "numbers": 3,
+        "max_number": 3,
+        "waiting": 2,
+        "offered": 1,
+        "confirmed": 0,
+        "offers": 1,
+        "active": 1,
+        "claims": 0,
+        "claimed_offers": 0,
+        "claimed_entries": 0,
+        "invalid_claims": 0,
+        "fifo_violations": 0
+      },
+      "postDrain": null,
+      "invariantSamples": 1,
+      "observationFailed": false,
+      "contention": {
+        "maxLockWaiters": 0,
+        "maxBlockedBackends": 0,
+        "deadlockCounterDelta": 0
+      },
+      "resources": {
+        "app": {
+          "samples": 1,
+          "peakWorkingSetBytes": 97558528,
+          "peakPrivateBytes": 108040192,
+          "sampledCPUSecondsDelta": null
+        },
+        "generator": {
+          "samples": 1,
+          "peakWorkingSetBytes": 29560832,
+          "peakPrivateBytes": 60665856,
+          "sampledCPUSecondsDelta": null
+        }
+      }
+    },
+    {
+      "ordinal": 5,
+      "variant": "optimized",
+      "scenario": "sequential",
+      "appCommit": "de0b157066a88a1fb4c64f2580d5b49f41fbde22",
+      "harnessCommit": "c845f9a13319c9f499f3ba739694735c3d148d6e",
+      "status": "passed",
+      "exitCode": 0,
+      "startedAt": "2026-11-17T20:24:55.452Z",
+      "metrics": {
+        "requests": 100,
+        "requestsPerSecond": 4.091106453322775,
+        "p50ms": 241.13705,
+        "p95ms": 272.64025000000004,
+        "p99ms": 306.33894000000015,
+        "httpErrorRate": 0,
+        "applicationErrorRate": 0,
+        "newJoins": 100,
+        "duplicateJoins": 0,
+        "createdClaims": null,
+        "retriedClaims": null,
+        "claimProofSamples": null,
+        "droppedIterations": null,
+        "durationSeconds": 24.443265200000003
+      },
+      "wallDurationSeconds": 24.55239,
+      "before": {
+        "capacity": 1,
+        "next_entry_number": 1,
+        "entries": 0,
+        "visitors": 0,
+        "numbers": 0,
+        "max_number": 0,
+        "waiting": 0,
+        "offered": 0,
+        "confirmed": 0,
+        "offers": 0,
+        "active": 0,
+        "claims": 0,
+        "claimed_offers": 0,
+        "claimed_entries": 0,
+        "invalid_claims": 0,
+        "fifo_violations": 0
+      },
+      "after": {
+        "capacity": 1,
+        "next_entry_number": 101,
+        "entries": 100,
+        "visitors": 100,
+        "numbers": 100,
+        "max_number": 100,
+        "waiting": 99,
+        "offered": 1,
+        "confirmed": 0,
+        "offers": 1,
+        "active": 1,
+        "claims": 0,
+        "claimed_offers": 0,
+        "claimed_entries": 0,
+        "invalid_claims": 0,
+        "fifo_violations": 0
+      },
+      "postDrain": null,
+      "invariantSamples": 10,
+      "observationFailed": false,
+      "contention": {
+        "maxLockWaiters": 0,
+        "maxBlockedBackends": 0,
+        "deadlockCounterDelta": 0
+      },
+      "resources": {
+        "app": {
+          "samples": 10,
+          "peakWorkingSetBytes": 130019328,
+          "peakPrivateBytes": 146669568,
+          "sampledCPUSecondsDelta": 1.703125
+        },
+        "generator": {
+          "samples": 10,
+          "peakWorkingSetBytes": 35475456,
+          "peakPrivateBytes": 66367488,
+          "sampledCPUSecondsDelta": 0.078125
+        }
+      }
+    },
+    {
+      "ordinal": 6,
+      "variant": "optimized",
+      "scenario": "burst",
+      "appCommit": "de0b157066a88a1fb4c64f2580d5b49f41fbde22",
+      "harnessCommit": "c845f9a13319c9f499f3ba739694735c3d148d6e",
+      "status": "passed",
+      "exitCode": 0,
+      "startedAt": "2026-11-17T20:25:23.377Z",
+      "metrics": {
+        "requests": 100,
+        "requestsPerSecond": 21.827089334282288,
+        "p50ms": 3970.88865,
+        "p95ms": 4510.017955,
+        "p99ms": 4534.258335,
+        "httpErrorRate": 0,
+        "applicationErrorRate": 0,
+        "newJoins": 100,
+        "duplicateJoins": 0,
+        "createdClaims": null,
+        "retriedClaims": null,
+        "claimProofSamples": null,
+        "droppedIterations": null,
+        "durationSeconds": 4.5814629
+      },
+      "wallDurationSeconds": 4.8352205,
+      "before": {
+        "capacity": 1,
+        "next_entry_number": 1,
+        "entries": 0,
+        "visitors": 0,
+        "numbers": 0,
+        "max_number": 0,
+        "waiting": 0,
+        "offered": 0,
+        "confirmed": 0,
+        "offers": 0,
+        "active": 0,
+        "claims": 0,
+        "claimed_offers": 0,
+        "claimed_entries": 0,
+        "invalid_claims": 0,
+        "fifo_violations": 0
+      },
+      "after": {
+        "capacity": 1,
+        "next_entry_number": 101,
+        "entries": 100,
+        "visitors": 100,
+        "numbers": 100,
+        "max_number": 100,
+        "waiting": 99,
+        "offered": 1,
+        "confirmed": 0,
+        "offers": 1,
+        "active": 1,
+        "claims": 0,
+        "claimed_offers": 0,
+        "claimed_entries": 0,
+        "invalid_claims": 0,
+        "fifo_violations": 0
+      },
+      "postDrain": {
+        "recordedAt": "2026-11-17T20:25:59.021Z",
+        "inventory": {
+          "capacity": 1,
+          "next_entry_number": 101,
+          "entries": 100,
+          "visitors": 100,
+          "numbers": 100,
+          "max_number": 100,
+          "waiting": 99,
+          "offered": 1,
+          "confirmed": 0,
+          "offers": 1,
+          "active": 1,
+          "claims": 0,
+          "claimed_offers": 0,
+          "claimed_entries": 0,
+          "invalid_claims": 0,
+          "fifo_violations": 0
+        },
+        "lockWaiters": 0,
+        "blockedBackends": 0
+      },
+      "invariantSamples": 2,
+      "observationFailed": false,
+      "contention": {
+        "maxLockWaiters": 0,
+        "maxBlockedBackends": 0,
+        "deadlockCounterDelta": 0
+      },
+      "resources": {
+        "app": {
+          "samples": 2,
+          "peakWorkingSetBytes": 159784960,
+          "peakPrivateBytes": 180690944,
+          "sampledCPUSecondsDelta": 1.140625
+        },
+        "generator": {
+          "samples": 2,
+          "peakWorkingSetBytes": 118980608,
+          "peakPrivateBytes": 150323200,
+          "sampledCPUSecondsDelta": 0.046875
+        }
+      }
+    }
+  ],
+  "sequentialComparison": {
+    "baselineRequests": 100,
+    "optimizedRequests": 100,
+    "p50ReductionPercent": 57.37528862491907,
+    "p95ReductionPercent": 59.029947436991506,
+    "p99ReductionPercent": 66.97735445111645,
+    "throughputRatio": 2.436764299394829,
+    "interpretation": "Observed one-batch pilot differences; no statistical confidence, production SLO or sustained capacity claim."
+  },
+  "dependencyAudit": {
+    "runtime": {
+      "info": 0,
+      "low": 0,
+      "moderate": 1,
+      "high": 0,
+      "critical": 0,
+      "total": 1
+    },
+    "packages": [
+      {
+        "name": "next",
+        "severity": "moderate",
+        "advisories": [
+          {
+            "title": "Next.js: Information disclosure across root params when a 'use cache' function is called through unstable_cache()",
+            "url": "https://github.com/advisories/GHSA-mfr8-8qww-v76h",
+            "severity": "moderate"
+          },
+          {
+            "title": "Next.js: Cache leak across root param values in nested 'use cache' functions via delayed inner stream metadata",
+            "url": "https://github.com/advisories/GHSA-vc7v-qv4w-wrv8",
+            "severity": "moderate"
+          }
+        ]
+      }
+    ],
+    "allDependenciesFromNpmCi": {
+      "moderate": 11,
+      "high": 12,
+      "total": 23
+    },
+    "changedDuringComparison": false
+  },
+  "cleanup": {
+    "verifiedAt": "2026-11-17T20:27:07.476Z",
+    "users": 0,
+    "drops": 0,
+    "queue_entries": 0,
+    "offers": 0,
+    "claims": 0,
+    "migrations": 10,
+    "cron_installed": false
+  },
+  "authFixtureHttpAttempts": 505,
+  "serverStatus": "stopped",
+  "limitations": [
+    "One repetition per profile/source; baseline then optimized order and cache warming may affect results.",
+    "App and generator share Windows host; database CPU/memory and network RTT unavailable.",
+    "Failed burst timings are censored by timeout; no percentage latency improvement calculated for it.",
+    "No 1000-joins/minute scenario was approved or executed."
+  ],
+  "subsequentSecurityPatch": {
+    "commit": "8f42a706195b394a823a930cbb9a52e7a4e4e05c",
+    "ciRun": "https://github.com/DharmBharodiya/nextin/actions/runs/44171794035",
+    "next": "16.4.5",
+    "eslintConfigNext": "16.4.5",
+    "performedAfterMeasurements": true,
+    "newBenchmarkTraffic": 0,
+    "runtimeAudit": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "remainingDevelopmentFindings": {
+      "moderate": 10,
+      "high": 12,
+      "total": 22
+    },
+    "localValidation": {
+      "unitPassed": 198,
+      "browserPassed": 24,
+      "browserDurationSeconds": 50.7,
+      "lint": "passed",
+      "typecheck": "passed",
+      "productionBuild": "passed"
+    }
+  }
+}

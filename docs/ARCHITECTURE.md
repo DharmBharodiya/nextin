@@ -1,10 +1,44 @@
 # Nextin architecture
 
+Day 5 benchmark tooling is isolated from the application under `benchmarks/`.
+Read-only preflight verifies a separate hosted project and TLS; explicit target,
+migration and bounded workload approval is required for setup. A detached clean
+worktree builds a separate production app on localhost:3200 without `.env.local`.
+Public Auth settings enter the build; database credentials enter runtime only;
+Admin credentials are restricted to scoped fixture provisioning/cleanup. Private
+artifacts stay in ignored `.benchmarks/`, outside CI browser uploads. There is no
+benchmark-only application route, identity bypass, new service or engine change.
+
+Comparison approvals pin one/two full app revisions and an explicit migration
+count/digest. Per-version build state allows both builds before session provisioning
+and sequential serving on the same port. Fixtures and registry attempts bind to
+their app SHA; total run budgets remain shared, with per-app repetition limits.
+The runner refuses dirty harness source and records its SHA separately from the
+app SHA. Migration setup requires an intact known prefix of applied migrations;
+Auth setup reserves two cleanup HTTP attempts per recorded identity.
+
+Day 5 continuation replaces the multi-round-trip join transaction with the
+server-only `nextin_join_queue(text, uuid)` function (migration 0009). It keeps the
+same drop lock, duplicate-before-counter ordering, database-time eligibility and
+overflow guard in one PostgreSQL call. It is explicitly VOLATILE so statements
+after a contended lock use fresh READ COMMITTED snapshots; see PostgreSQL's
+[function snapshot rules](https://www.postgresql.org/docs/17/xfunc-volatility.html).
+It is SECURITY INVOKER with a fixed `pg_catalog` search path; PUBLIC, anon and
+authenticated execution are revoked. Only the existing server identity boundary
+supplies the visitor ID. Membership still commits separately from admission and
+snapshot projection, preserving retry recovery if subsequent processing fails.
+Apply migration 0009 before deploying the corresponding server code. The
+[November 17 controlled pilot](QUEUE_COMPARISON.md) measured lower sequential p95
+and a successful 100-visitor burst on pinned 16.4.3 app revisions. Its one-batch
+results do not establish sustained capacity or measurements for later Next.js
+versions, including the current 16.5.3. See the current [merge handoff](DAY_5.md) for validation,
+rollout order and remaining release limits.
+
 Days 2–4 implement authentication, PostgreSQL-backed launches, branded PNGs, verified FIFO queues, expiring admission offers, idempotent claims, scheduled processing and owner statistics. The Day 1 design remains intact; availability copy reflects implemented features. Product scope and admission invariants come from [MASTER_SPEC.md](MASTER_SPEC.md); workflow comes from [AGENTS.md](../AGENTS.md).
 
 ## Stack and structure
 
-Next.js 16.4.0 App Router, React 19.3.0, strict TypeScript 5.9.3, Tailwind 4.3.3 with the existing Turbopack loader, and ESLint 9.39.5. Preserve Cache Components and Partial Prefetching. Exact dependencies are in the lockfile. Use a modular monolith; no Redis or extra infrastructure.
+Next.js 16.5.3 App Router, React 19.3.0, strict TypeScript 5.9.3, Tailwind 4.3.3 with the existing Turbopack loader, and ESLint 9.39.5. Preserve Cache Components and Partial Prefetching. Exact dependencies are in the lockfile. Use a modular monolith; no Redis or extra infrastructure. The November queue pilot used its pinned 16.4.3 sources; see the [later security updates](SECURITY_UPDATE_2026_11.md).
 
 ```text
 src/app/
@@ -139,6 +173,8 @@ Lint, types, Vitest/RTL, real PostgreSQL integration, production build, and Play
 
 Browser coverage includes protected access, confirmed-account session/logout, create/edit/publish/pause/resume/end, duplicate slugs, draft concealment, copied links, previews/downloads, crawler metadata, accessibility, and desktop/mobile/320px layouts. Playwright owns production port 3100 with matching canonical origin. Credential-bearing traces/videos are disabled and organizer screenshot emails masked. Test launches are removed only by their scoped identity/slug.
 
+Current totals at `0a3d22b` (2026-11-18): 198 unit tests in 21 files, 46 PostgreSQL integration tests and 24 browser cases (12 journeys on desktop and mobile Chromium), 268 in all. CI runs the unit and integration suites in full and 16 of the browser cases; the other eight need hosted credentials and run locally. Counts in the day-by-day sections below describe those checkpoints.
+
 CI uses disposable PostgreSQL 17 and a minimal Auth-schema fixture, applies real migrations, and checks hashes, constraints/RLS, and public-page/PNG rendering without hosted secrets. Live organizer tests skip without explicit credentials; fixtures do not claim provider authentication coverage. A real confirmation-email click still needs mailbox participation. Chromium tests are not full cross-browser certification or a performance benchmark.
 
 ## Transactional queue, introduced on Day 3
@@ -183,6 +219,15 @@ while visible, refreshes on focus/reconnection, times out requests after 8 secon
 and prevents overlapping join/poll operations. Offline/errors retain labeled last
 data; a 401 hides private entry data and offers sign-in with a safe launch return.
 404 hides unavailable entries. All three existing themes share the approved tokens.
+
+Unknown mutation outcomes (lost/aborted responses or server failures after a
+possible commit) trigger one status GET after the in-flight mutation ends. The
+client does not automatically send another join/claim. A failed recovery read
+retains labeled last data and returns to ordinary manual/reconnection/visible
+polling recovery; it cannot create a confirmation. A recovery 401 hides private
+membership/proof and requires verified sign-in as usual. Read deadlines and claim
+deadlines are unchanged. Browser tests execute a real join and drop only its
+response, proving recovery from persisted state without a second POST.
 
 The Day 3 local validation ran 98 unit tests, 16 live PostgreSQL tests, and all 22
 desktop/mobile browser tests. The additional distinct-visitor PostgreSQL case is
@@ -240,10 +285,10 @@ check deadlines immediately. No instantaneous delivery or throughput is promised
 
 Validation covers real concurrent allocation, duplicate claims, expiry/claim and
 close/claim races, positive capacity reduction, rollback/recovery, authorization,
-RLS, metrics and unsupported isolation. The local run passed 115 unit tests, 36
-hosted PostgreSQL cases and 24 desktop/mobile browsers; three additional multi-visitor
-SQL cases run in disposable CI. See [Day 4 evidence and limitations](DAY_4.md).
+RLS, metrics and unsupported isolation. At the Day 4 checkpoint the local run passed
+115 unit tests, 36 hosted PostgreSQL cases and 24 desktop/mobile browser cases, with
+three additional multi-visitor SQL cases in disposable CI. See [Day 4 evidence and limitations](DAY_4.md).
 
 ## Hosting
 
-Local Auth, session-pooler TLS, and migrations are verified. Hosting requires actual Vercel values, HTTPS `APP_URL`, PEM CA, and matching Supabase Site URL/callback allowlist. Verify SMTP/delivery limits before public signup. No production hostname or credentials are invented; Day 2 does not claim a deployed seven-day release. Keep secrets out of Git and merge only reviewed, passing feature branches.
+Local Auth, session-pooler TLS, and migrations are verified. Hosting requires actual Vercel values, HTTPS `APP_URL`, PEM CA, and matching Supabase Site URL/callback allowlist. Verify SMTP/delivery limits before public signup. No production hostname or credentials are invented, and no deployed release is claimed. Keep secrets out of Git and merge only reviewed, passing feature branches.

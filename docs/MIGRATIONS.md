@@ -50,8 +50,8 @@ none rebuilds/truncates tables, resets data or changes provider Auth records.
 | `0007_admission-scheduling.sql` | Atomic bounded admission tick, shared transitions and scoped test-ID support. No extension or job installed by migration; client execution revoked. |
 | `0008_admission-isolation.sql` | Existing lock/guard functions reject admission writes outside READ COMMITTED (25001), preserving capacity constraints and existing grants/data. |
 
-All nine migrations are applied in the authorized project, checksums match and none
-are pending. Existing 0000–0003 SQL is unchanged. Remote connections verify the
+At the Day 4 handoff, all nine migrations were applied in the authorized project,
+checksums matched and none were pending. Existing 0000–0003 SQL is unchanged. Remote connections verify the
 certificate chain and hostname; the pooler's internal backend TLS status is a
 different socket and does not describe the verified client handshake.
 
@@ -60,3 +60,25 @@ automatic migration side effect. The named one-minute job and offline expiry are
 verified. See [Day 4](DAY_4.md) for transaction assumptions, test evidence, limitations
 and exact checkpoint SHA/CI history; see [README](../README.md) before rerunning
 deterministic SQL fixtures with an active development schedule.
+
+## Day 5 atomic joining review — migration 0009
+
+`0009_atomic-queue-join.sql` adds only `public.nextin_join_queue(text, uuid)` and
+revokes PUBLIC/anon/authenticated execution. It creates no tables or Auth records,
+does not alter existing rows, indexes, constraints, grants on other objects or
+Cron, and does not edit any earlier migration. Drizzle's custom migration includes
+the matching journal entry and schema snapshot.
+
+The function uses SECURITY INVOKER, a fixed `pg_catalog` search path and VOLATILE
+snapshot semantics. It requires READ COMMITTED (25001 otherwise), locks the same
+published drop before checking membership, returns the existing entry before any
+eligibility/counter changes, checks database wall time after locking and refuses
+counter overflow. Counter advancement and insertion are atomic; foreign-key or
+outer-transaction failures roll both back. Returned fields are only entry ID,
+number, status and join time. The server still derives identity through verified
+Supabase Auth; a client cannot call this function with a chosen visitor ID.
+
+Rollout order: apply this non-destructive migration before starting/deploying the
+new server revision. CI applies it only to disposable PostgreSQL for the complete
+transactional suite. Hosted application and benchmark rollout are tracked in
+Day 5; the expired October benchmark approval does not authorize new setup/load.

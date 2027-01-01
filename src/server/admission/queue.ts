@@ -9,8 +9,7 @@ import {
   type VisitorQueueEntry,
 } from "@/lib/queue";
 
-type Database = Pick<PostgresJsDatabase<typeof schema>, "transaction" | "select">;
-const outerDropId = sql`${sql.identifier("drops")}.${sql.identifier("id")}`;
+type Database = Pick<PostgresJsDatabase<typeof schema>, "execute" | "select">;
 export class QueueError extends Error {
   constructor(
     public status: number,
@@ -37,54 +36,25 @@ export function serializeQueueEntry(
 }
 
 // Internal server primitive. The request boundary must derive visitorId from verified Auth.
-// READ COMMITTED + the drop row lock serializes join and organizer state changes.
+// One PostgreSQL call keeps READ COMMITTED drop locking off the network round-trip path.
 export async function joinQueueTransaction(
-  database: Database,
+  database: Pick<Database, "execute">,
   slug: string,
   visitorId: string,
 ) {
   validSlug(slug);
-  return database.transaction(async (tx) => {
-    const [drop] = await tx
-      .select({ id: drops.id, nextEntryNumber: drops.nextEntryNumber })
-      .from(drops)
-      .where(and(eq(drops.slug, slug), ne(drops.status, "draft")))
-      .for("update");
-    if (!drop) throw new QueueError(404, "launch_not_found", "Launch not found.");
-
-    // Check AFTER taking the shared per-drop lock and BEFORE advancing the counter.
-    // A retry stays idempotent when the organizer has paused or ended the launch.
-    const [existing] = await tx.select().from(queueEntries).where(
-      and(eq(queueEntries.dropId, drop.id), eq(queueEntries.visitorId, visitorId)),
-    );
-    if (existing) return { entry: serializeQueueEntry(existing), created: false };
-
-    // Evaluate database wall time after lock acquisition, not the transaction's start time.
-    const [eligibility] = await tx.select({
-      open: sql<boolean>`${drops.status} in ('scheduled', 'live') and ${drops.startsAt} <= clock_timestamp() and (select count(*) from public.claims c where c.drop_id = ${outerDropId}) < ${drops.capacity}`,
-    }).from(drops).where(eq(drops.id, drop.id));
-    if (!eligibility.open)
-      throw new QueueError(
-        409,
-        "queue_not_open",
-        "This launch is not accepting new queue entries.",
-      );
-    if (drop.nextEntryNumber >= 2147483647)
-      throw new QueueError(409, "queue_limit", "This queue cannot accept more entries.");
-
-    await tx.update(drops)
-      .set({ nextEntryNumber: drop.nextEntryNumber + 1 })
-      .where(eq(drops.id, drop.id));
-    const [entry] = await tx.insert(queueEntries)
-      .values({
-        dropId: drop.id,
-        visitorId,
-        entryNumber: drop.nextEntryNumber,
-        status: "waiting",
-      })
-      .returning();
-    return { entry: serializeQueueEntry(entry), created: true };
-  }, { isolationLevel: "read committed" });
+  type StoredEntry = { id: string; entry_number: number; status: QueueEntry["status"]; joined_at: string };
+  const [row] = await database.execute<{ result: { code?: string; entry?: StoredEntry; created?: boolean } }>(
+    sql`select public.nextin_join_queue(${slug}::text, ${visitorId}::uuid) as result`,
+  );
+  const result = row?.result;
+  if (result?.code === "launch_not_found") throw new QueueError(404, result.code, "Launch not found.");
+  if (result?.code === "queue_not_open") throw new QueueError(409, result.code, "This launch is not accepting new queue entries.");
+  if (result?.code === "queue_limit") throw new QueueError(409, result.code, "This queue cannot accept more entries.");
+  if (!result?.entry || typeof result.created !== "boolean") throw new Error("Invalid queue join result");
+  const entry = result.entry;
+  return { entry: serializeQueueEntry({ id: entry.id, entryNumber: entry.entry_number,
+    status: entry.status, joinedAt: new Date(entry.joined_at) }), created: result.created };
 }
 
 // One SQL statement keeps launch, own entry, and ahead count in one consistent snapshot.

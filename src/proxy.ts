@@ -12,5 +12,8 @@ export const config = {
     "/signup",
     "/auth/:path*",
     "/api/drops/:path*",
+    "/d/:slug/status",
+    "/api/queue/:slug",
+    "/api/offers/:path*",
   ],
 };

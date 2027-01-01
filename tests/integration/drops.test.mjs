@@ -10,6 +10,8 @@ import { joinQueueTransaction, getVisitorQueueSnapshot, getPublishedQueueStats }
 import { getOwnedQueueStats } from "../../src/server/admission/stats.ts";
 import { processAdmission, processForVisitor } from "../../src/server/admission/processing.ts";
 import { claimOfferTransaction, getVisitorOffer } from "../../src/server/admission/claim.ts";
+import { seedBenchmarkDrop, removeBenchmarkDrop } from "../../benchmarks/fixtures.mjs";
+import { inspectInventory, assertInventory, observeDatabase } from "../../benchmarks/observe.mjs";
 
 let client;
 let ownerId;
@@ -91,6 +93,34 @@ async function isolated(run) {
       );
   }
 }
+
+for (const mode of ["waiting", "claims", "polling"]) {
+  test(`isolated benchmark ${mode} fixtures preserve real inventory and scoped cleanup`, { skip: !process.env.TEST_DATABASE_URL }, async () => {
+    const plan = { id: randomUUID(), ownerId, slug: `nextin-bench-${randomUUID()}`, mode,
+      visitorIds: mode === "claims" ? fixtureVisitors.slice(0, 1) : fixtureVisitors.slice(0, 6) };
+    let created = false;
+    try {
+      const fixture = await seedBenchmarkDrop(client, plan);
+      created = true;
+      const row = await inspectInventory(client, plan);
+      assertInventory(row);
+      assert.equal(row.entries, plan.visitorIds.length);
+      if (mode === "waiting") {
+        assert.equal(row.waiting, 6); assert.equal(row.offers, 0);
+      } else if (mode === "claims") {
+        assert.equal(row.active, 1); assert.equal(row.claims, 0); assert.ok(fixture.offerId);
+      } else {
+        assert.equal(row.confirmed, 2); assert.equal(row.active, 2); assert.equal(row.waiting, 2);
+      }
+      await assert.rejects(inspectInventory(client, { ...plan, ownerId: randomUUID() }), /no longer exists/);
+      assert.equal((await removeBenchmarkDrop(client, { ...plan, ownerId: randomUUID() })).length, 0);
+      assert.ok((await observeDatabase(client)).sampled_at);
+    } finally {
+      assert.equal((await removeBenchmarkDrop(client, plan)).length, created ? 1 : 0);
+      assert.equal((await client`select id from public.queue_entries where drop_id = ${plan.id}`).length, 0);
+    }
+  });
+}
 test("owned drafts persist UTC instants, defaults, and update timestamps", async () =>
   isolated(async (tx, drop) => {
     assert.equal(drop.owner_id, ownerId);
@@ -167,6 +197,67 @@ test("failed insertion and rolled-back outer transactions restore the queue coun
     assert.equal(drop.next_entry_number, 1);
     assert.equal((await client`select id from public.queue_entries where drop_id = ${id}`).length, 0);
     assert.equal((await joinQueueTransaction(queueDatabase, slug, ownerId)).entry.entryNumber, 1);
+  }));
+
+test("queue counter exhaustion refuses new membership but preserves duplicate retries", async () =>
+  queueFixture(async ({ id, slug }) => {
+    const original = await joinQueueTransaction(queueDatabase, slug, ownerId);
+    await client`update public.drops set next_entry_number = 2147483647 where id = ${id}`;
+    await assert.rejects(joinQueueTransaction(queueDatabase, slug, randomUUID()), { status: 409, code: "queue_limit" });
+    assert.deepEqual(await joinQueueTransaction(queueDatabase, slug, ownerId), { ...original, created: false });
+    const [row] = await client`select next_entry_number, (select count(*)::int from public.queue_entries where drop_id = ${id}) as entries from public.drops where id = ${id}`;
+    assert.equal(row.next_entry_number, 2147483647);
+    assert.equal(row.entries, 1);
+  }));
+
+test("atomic queue joining rejects unsupported isolation without consuming a position", async () =>
+  queueFixture(async ({ id, slug }) => {
+    for (const isolation of ["repeatable read", "serializable"]) {
+      await assert.rejects(queueDatabase.transaction(tx =>
+        joinQueueTransaction(tx, slug, ownerId), { isolationLevel: isolation }),
+      error => (error.cause?.code || error.code) === "25001");
+    }
+    const [row] = await client`select next_entry_number from public.drops where id = ${id}`;
+    assert.equal(row.next_entry_number, 1);
+    assert.equal((await joinQueueTransaction(queueDatabase, slug, ownerId)).entry.entryNumber, 1);
+  }));
+
+test("client roles cannot execute the trusted atomic join function with a supplied identity", async () =>
+  isolated(async (tx, drop) => {
+    for (const role of ["authenticated", "anon"]) {
+      await tx.unsafe(`SET LOCAL ROLE ${role}`);
+      await assert.rejects(tx.savepoint(sp => sp`select public.nextin_join_queue(${drop.slug}, ${ownerId}::uuid)`), { code: "42501" });
+      await tx.unsafe("RESET ROLE");
+    }
+  }));
+
+test("a queued join observes organizer pause after the shared drop lock is released", { skip: !process.env.TEST_DATABASE_URL }, async () =>
+  queueFixture(async ({ id, slug }) => {
+    let release; let acquired;
+    const held = new Promise(resolve => { release = resolve; });
+    const locked = new Promise(resolve => { acquired = resolve; });
+    const blocker = client.begin(async tx => {
+      await tx`update public.drops set status = 'paused' where id = ${id}`;
+      acquired();
+      await held;
+    });
+    await Promise.race([locked, blocker.then(() => { throw new Error("Lock barrier failed"); })]);
+    const joining = joinQueueTransaction(queueDatabase, slug, ownerId).then(result => ({ result }), error => ({ status: error.status }));
+    try {
+      const deadline = Date.now() + 5000;
+      let waiting = 0;
+      while (!waiting && Date.now() < deadline) {
+        const [row] = await client`select count(*)::int as waiting from pg_stat_activity
+          where datname = current_database() and wait_event_type = 'Lock' and query like '%nextin_join_queue%'`;
+        waiting = row.waiting;
+        if (!waiting) await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      assert.ok(waiting > 0, "Join must actually contend on the organizer's lock");
+    } finally { release(); await blocker; }
+    assert.equal((await joining).status, 409);
+    const [row] = await client`select next_entry_number from public.drops where id = ${id}`;
+    assert.equal(row.next_entry_number, 1);
+    assert.equal((await client`select id from public.queue_entries where drop_id = ${id}`).length, 0);
   }));
 
 test("a join behind a rolled-back allocation receives the unconsumed first position", { timeout: 20000 }, async () =>

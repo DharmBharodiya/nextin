@@ -36,14 +36,34 @@ test("verified visitor joins once, keeps their place, and reconnects securely", 
     expect(new URL(page.url()).searchParams.get("next")).toBe(`/d/${slug}/status`);
     await page.getByLabel("Email address").fill(process.env.E2E_TEST_EMAIL!);
     await page.getByLabel("Password").fill(process.env.E2E_TEST_PASSWORD!);
+    const initialStatus = page.waitForResponse(response =>
+      response.url().endsWith(`/api/queue/${slug}`) && response.request().method() === "GET");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/d/${slug}/status$`), { timeout: 30000 });
+    const initialResponse = await initialStatus;
+    expect(initialResponse.status()).toBe(200);
+    expect((await initialResponse.json()).queue.entry).toBeNull();
     await expect(page.getByRole("button", { name: "Join the queue" })).toBeEnabled();
-    stage = "actual queue joining";
-    const saved = page.waitForResponse(response => response.url().endsWith(`/api/queue/${slug}`) && response.request().method() === "POST");
+    stage = "committed join with a lost browser response";
+    let joinRequests = 0;
+    let committedStatus = 0;
+    await page.route(`**/api/queue/${slug}`, async route => {
+      if (route.request().method() !== "POST") { await route.continue(); return; }
+      joinRequests++;
+      // Execute the real authenticated request, then lose only its browser response.
+      // Recovery must read the persisted entry, not fabricate state or send another POST.
+      const saved = await route.fetch();
+      committedStatus = saved.status();
+      await route.abort("failed");
+    });
+    const recovered = page.waitForResponse(response => response.url().endsWith(`/api/queue/${slug}`)
+      && response.request().method() === "GET" && committedStatus === 201);
     await page.getByRole("button", { name: "Join the queue" }).click();
-    expect((await saved).status()).toBe(201);
+    expect((await recovered).status()).toBe(200);
     await expect(page.getByTestId("queue-number")).toHaveText("#1");
+    expect(committedStatus).toBe(201);
+    expect(joinRequests).toBe(1);
+    await page.unroute(`**/api/queue/${slug}`);
     const snapshot = await (await page.request.get(`/api/queue/${slug}`)).json();
     expect(snapshot.queue.entry.entryNumber).toBe(1);
     expect(snapshot.queue.waitingAhead).toBe(0);
